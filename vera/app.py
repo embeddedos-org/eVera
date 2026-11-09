@@ -368,7 +368,10 @@ def create_app(brain: VeraBrain | None = None) -> FastAPI:
         from vera.brain.workflow import WorkflowEngine
 
         engine = WorkflowEngine()
-        wf = engine.create(body)
+        try:
+            wf = engine.create(body)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e)) from None
         return {"status": "created", "name": wf.name, "steps": len(wf.steps)}
 
     @app.post("/workflows/{name}/run")

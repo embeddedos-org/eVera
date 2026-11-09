@@ -30,6 +30,36 @@ logger = logging.getLogger(__name__)
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 WORKFLOWS_DIR = DATA_DIR / "workflows"
 
+# Characters that would let a workflow name pick a different directory
+_UNSAFE_NAME_CHARS = ("/", "\\", "\x00")
+# Longest accepted workflow name (the file name adds ".json")
+MAX_WORKFLOW_NAME_LENGTH = 128
+# Device names Windows reserves, with or without an extension
+_WINDOWS_RESERVED_NAMES = frozenset(
+    {"CON", "PRN", "AUX", "NUL"} | {f"COM{i}" for i in range(1, 10)} | {f"LPT{i}" for i in range(1, 10)}
+)
+
+
+def _workflow_path(name: Any) -> Path:
+    """Return the file for a workflow name, refusing names that leave WORKFLOWS_DIR."""
+    if (
+        not isinstance(name, str)
+        or not name.strip()
+        or name in (".", "..")
+        or any(c in name for c in _UNSAFE_NAME_CHARS)
+    ):
+        raise ValueError(
+            f"Invalid workflow name {name!r}: it must not be empty, '.' or '..', or contain '/', '\\' or NUL"
+        )
+    if len(name) > MAX_WORKFLOW_NAME_LENGTH:
+        raise ValueError(f"Invalid workflow name: longer than {MAX_WORKFLOW_NAME_LENGTH} characters")
+    if name.split(".", 1)[0].strip().upper() in _WINDOWS_RESERVED_NAMES:
+        raise ValueError(f"Invalid workflow name {name!r}: reserved device name on Windows")
+    path = WORKFLOWS_DIR / f"{name}.json"
+    if path.resolve().parent != WORKFLOWS_DIR.resolve():
+        raise ValueError(f"Invalid workflow name {name!r}: it resolves outside the workflows directory")
+    return path
+
 
 class WorkflowStep:
     """A single step in a workflow."""
@@ -111,6 +141,7 @@ class WorkflowEngine:
     def create(self, config: dict) -> Workflow:
         """Create and save a new workflow."""
         wf = Workflow(config)
+        _workflow_path(wf.name)  # validate before the workflow is registered or saved
         self._workflows[wf.name] = wf
         self._save_workflow(wf)
         return wf
@@ -133,8 +164,8 @@ class WorkflowEngine:
 
     def delete(self, name: str) -> bool:
         if name in self._workflows:
+            path = _workflow_path(name)
             del self._workflows[name]
-            path = WORKFLOWS_DIR / f"{name}.json"
             if path.exists():
                 path.unlink()
             return True
@@ -299,5 +330,5 @@ class WorkflowEngine:
 
     def _save_workflow(self, wf: Workflow) -> None:
         WORKFLOWS_DIR.mkdir(parents=True, exist_ok=True)
-        path = WORKFLOWS_DIR / f"{wf.name}.json"
+        path = _workflow_path(wf.name)
         path.write_text(json.dumps(wf.to_dict(), indent=2, default=str))
