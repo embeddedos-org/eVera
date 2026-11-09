@@ -46,6 +46,8 @@ services:
       - VERA_SERVER_ZONE_WWW_ENABLED=true
       - VERA_SERVER_ZONE_WWW_AUTH_REQUIRED=${VERA_SERVER_ZONE_WWW_AUTH_REQUIRED:-true}
       - VERA_SERVER_ZONE_WWW_RATE_LIMIT_RPM=${VERA_SERVER_ZONE_WWW_RATE_LIMIT_RPM:-60}
+      # Trust X-Forwarded-For only from the nginx container's fixed address (see networks below)
+      - VERA_SERVER_TRUSTED_PROXIES=${VERA_SERVER_TRUSTED_PROXIES:-172.30.80.10}
     depends_on:
       ollama:
         condition: service_healthy
@@ -84,8 +86,10 @@ services:
       vera:
         condition: service_healthy
     networks:
-      - evera-internal
-      - evera-public
+      evera-internal:
+        # Fixed address: eVera trusts X-Forwarded-For from this address only
+        ipv4_address: 172.30.80.10
+      evera-public:
     logging:
       driver: "json-file"
       options:
@@ -160,6 +164,11 @@ networks:
   evera-internal:
     driver: bridge
     internal: false
+    ipam:
+      config:
+        - subnet: 172.30.80.0/24
+          # Other containers get addresses from .128-.255, never nginx's .10
+          ip_range: 172.30.80.128/25
   # Public-facing network — Nginx only
   evera-public:
     driver: bridge

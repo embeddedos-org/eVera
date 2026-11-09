@@ -58,6 +58,8 @@ os.environ["VERA_SERVER_ZONE_WWW_ENABLED"] = "true"
 os.environ["VERA_SERVER_ZONE_LAN_AUTH_REQUIRED"] = "true"
 os.environ["VERA_SERVER_ZONE_WWW_AUTH_REQUIRED"] = "true"
 os.environ["VERA_SERVER_ZONE_WWW_RATE_LIMIT_RPM"] = "10"
+# The TestClient below connects from this address, trusted as a proxy so X-Forwarded-For can simulate zones
+os.environ["VERA_SERVER_TRUSTED_PROXIES"] = "10.255.0.1"
 os.environ["VERA_SERVER_ZONE_WWW_RATE_LIMIT_BURST"] = "3"
 
 from fastapi.testclient import TestClient  # noqa: E402
@@ -116,7 +118,7 @@ with patch("vera.brain.agents.AGENT_REGISTRY", mock_registry):
         from vera.app import create_app
         app = create_app(brain=MockBrain())
 
-client = TestClient(app)
+client = TestClient(app, client=("10.255.0.1", 50000))
 
 API_KEY = "test-zone-key-2026"
 AUTH_HEADER = {"Authorization": f"Bearer {API_KEY}"}

@@ -18,10 +18,13 @@ import logging
 import time
 from collections import defaultdict
 from enum import Enum
+from functools import lru_cache
 from typing import Any
 
 from fastapi import Request, WebSocket
 from fastapi.responses import JSONResponse
+
+from config import parse_trusted_proxies, settings
 
 logger = logging.getLogger(__name__)
 
@@ -90,33 +93,68 @@ def classify_ip(ip_str: str) -> NetworkZone:
     return NetworkZone.WWW
 
 
-def get_client_ip(request: Request | WebSocket) -> str:
-    """Extract the real client IP, respecting reverse proxy headers.
+@lru_cache(maxsize=8)
+def _trusted_networks(spec: str) -> tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...]:
+    return parse_trusted_proxies(spec)
 
-    Checks X-Forwarded-For and X-Real-IP headers first (for proxy setups),
-    then falls back to the direct connection IP.
+
+def _parse_host(host: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
+    """Parse an address, mapping IPv4-mapped IPv6 (``::ffff:a.b.c.d``) to IPv4."""
+    try:
+        addr = ipaddress.ip_address(host.strip())
+    except ValueError:
+        return None
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped:
+        return addr.ipv4_mapped
+    return addr
+
+
+def _is_trusted_proxy(host: str) -> bool:
+    """Return True if `host` is inside `settings.server.trusted_proxies`."""
+    addr = _parse_host(host)
+    if addr is None:
+        return False
+    spec = settings.server.trusted_proxies
+    if not isinstance(spec, str):
+        spec = ",".join(spec)
+    return any(addr.version == net.version and addr in net for net in _trusted_networks(spec))
+
+
+def get_client_ip(request: Request | WebSocket) -> str:
+    """Extract the client IP used for zone classification.
+
+    X-Forwarded-For and X-Real-IP are only honoured when the direct peer is a
+    configured trusted proxy (`VERA_SERVER_TRUSTED_PROXIES`). Otherwise any
+    client could send `X-Forwarded-For: 127.0.0.1` and be treated as LOCAL.
 
     @param request: FastAPI Request or WebSocket.
     @return Client IP as string.
     """
-    # X-Forwarded-For: client, proxy1, proxy2 → take first (original client)
-    forwarded = None
-    if hasattr(request, "headers"):
-        forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
+    peer = request.client.host if getattr(request, "client", None) else None
+    if peer is None:
+        return "127.0.0.1"  # Fallback for testing
 
-    real_ip = None
-    if hasattr(request, "headers"):
-        real_ip = request.headers.get("x-real-ip")
-    if real_ip:
-        return real_ip.strip()
+    if not _is_trusted_proxy(peer):
+        return peer
 
-    # Direct connection
-    if hasattr(request, "client") and request.client:
-        return request.client.host
+    # X-Forwarded-For: client, proxy1, proxy2. Several header lines are one list
+    # in order. Each proxy appends the address it received from, so walk from the
+    # right and return the first hop that is not one of our own proxies; anything
+    # further left was supplied by the client.
+    lines = request.headers.getlist("x-forwarded-for")
+    if lines:
+        hops = [hop.strip() for line in lines for hop in line.split(",") if hop.strip()]
+        for hop in reversed(hops):
+            if not _is_trusted_proxy(hop):
+                return hop
+        return hops[0] if hops else peer
 
-    return "127.0.0.1"  # Fallback for testing
+    # X-Real-IP is used only from a trusted proxy that sent no X-Forwarded-For
+    real_ip = request.headers.get("x-real-ip", "").strip()
+    if real_ip and _parse_host(real_ip) is not None:
+        return real_ip
+
+    return peer
 
 
 def classify_request(request: Request | WebSocket) -> NetworkZone:

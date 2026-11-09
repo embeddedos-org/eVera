@@ -76,6 +76,7 @@ curl https://evera.yourdomain.com/health
 | `VERA_SERVER_HOST` | `0.0.0.0` | Bind address (`0.0.0.0` for all interfaces) |
 | `VERA_SERVER_PORT` | `8000` | Internal port (nginx proxies to this) |
 | `VERA_SERVER_API_KEY` | _(empty)_ | API key for authentication — **set this in production** |
+| `VERA_SERVER_TRUSTED_PROXIES` | _(empty)_ | Reverse proxies whose `X-Forwarded-For` / `X-Real-IP` headers are trusted: IP addresses or CIDR networks, comma-separated (a JSON list also works). Host names are rejected at startup. Empty = headers ignored. `docker-compose.yml` sets `172.30.80.10`, the fixed address of its nginx container |
 | `VERA_SERVER_CORS_ORIGINS` | `["https://evera.embeddedos.org",...]` | Allowed CORS origins |
 | `VERA_SERVER_ZONE_WWW_ENABLED` | `true` | Allow public internet connections |
 | `VERA_SERVER_ZONE_WWW_AUTH_REQUIRED` | `true` | Require API key for public connections |
@@ -97,6 +98,10 @@ eVera uses a three-zone security model:
 | **LOCAL** | `127.0.0.1`, `::1` | No | No |
 | **LAN** | `10.x`, `172.16-31.x`, `192.168.x` | Yes (API key) | No |
 | **WWW** | Public internet | Yes (API key) | Yes (60 rpm) |
+
+The zone comes from the address of the direct connection. `X-Forwarded-For` and `X-Real-IP` are used only when that connection comes from an address in `VERA_SERVER_TRUSTED_PROXIES`, so a client cannot claim to be `127.0.0.1` by sending the header itself. The `X-Forwarded-For` list is read from the right, and the first address that is not a trusted proxy is used; `X-Real-IP` is used only when a trusted proxy sends no `X-Forwarded-For`.
+
+`docker-compose.yml` gives the nginx container the fixed address `172.30.80.10` on the `evera-internal` network (subnet `172.30.80.0/24`; other containers get `.128`-`.255`) and trusts only that address. If that subnet clashes with one of your networks, change the subnet, nginx's `ipv4_address` and `VERA_SERVER_TRUSTED_PROXIES` together. Trust only the proxy's own address: any other address you trust can send `X-Forwarded-For: 127.0.0.1` and be treated as LOCAL. If you run eVera behind a different proxy, set this to that proxy's address.
 
 ---
 

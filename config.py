@@ -10,11 +10,14 @@ Each settings group (LLM, Voice, Memory, Safety, Server) uses a prefix
 
 from __future__ import annotations
 
+import ipaddress
+import json
 import os
 import sys
 from pathlib import Path
+from typing import Any
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings
 
 
@@ -203,6 +206,45 @@ class SafetySettings(BaseSettings):
     model_config = {"env_prefix": "VERA_SAFETY_"}
 
 
+def parse_trusted_proxies(value: Any) -> tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...]:
+    """Parse VERA_SERVER_TRUSTED_PROXIES into IP networks.
+
+    Accepts a comma-separated string (``10.0.0.1, 172.30.80.0/24``), a JSON list
+    string (``["10.0.0.1"]``) or a list. Every entry must be an IP address or a
+    CIDR network; host names are rejected because they would never match the
+    peer address of a connection.
+    """
+    if value is None:
+        return ()
+    if isinstance(value, str):
+        text = value.strip()
+        if text.startswith("["):
+            try:
+                items = json.loads(text)
+            except ValueError as e:
+                raise ValueError(f"VERA_SERVER_TRUSTED_PROXIES is not a valid JSON list: {e}") from None
+            if not isinstance(items, list):
+                raise ValueError("VERA_SERVER_TRUSTED_PROXIES JSON value must be a list")
+        else:
+            items = text.split(",")
+    else:
+        items = list(value)
+
+    networks = []
+    for item in items:
+        entry = str(item).strip()
+        if not entry:
+            continue
+        try:
+            networks.append(ipaddress.ip_network(entry, strict=False))
+        except ValueError:
+            raise ValueError(
+                f"VERA_SERVER_TRUSTED_PROXIES entry {entry!r} is not an IP address or CIDR network "
+                "(host names are not supported)"
+            ) from None
+    return tuple(networks)
+
+
 class ServerSettings(BaseSettings):
     """FastAPI server configuration."""
 
@@ -228,6 +270,19 @@ class ServerSettings(BaseSettings):
         "",
         description="Shared secret for TradingView webhook verification",
     )
+    trusted_proxies: str = Field(
+        "",
+        description=(
+            "Reverse proxies whose X-Forwarded-For / X-Real-IP headers are trusted for zone "
+            "classification: IP addresses or CIDR networks, comma-separated or as a JSON list. "
+            "Host names are rejected. Empty = ignore those headers"
+        ),
+    )
+
+    @field_validator("trusted_proxies", mode="before")
+    @classmethod
+    def _validate_trusted_proxies(cls, value: Any) -> str:
+        return ",".join(str(net) for net in parse_trusted_proxies(value))
 
     # --- Network Zone Settings ---
     zone_local_enabled: bool = Field(
