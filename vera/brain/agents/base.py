@@ -247,37 +247,18 @@ class BaseAgent(abc.ABC):
                 # --- Native function calling path ---
                 if result.tool_calls:
                     tool_outputs = []
-                    for tc in result.tool_calls:
+                    for idx, tc in enumerate(result.tool_calls):
+                        if self._requires_confirmation(tc.name, tc.arguments):
+                            # Hold this call and the rest of the batch; run none of them now
+                            self._hold_calls(state, [(c.name, c.arguments) for c in result.tool_calls[idx:]])
+                            break
                         await self._broadcast_status(
                             "working",
                             tool=tc.name,
                             args=tc.arguments,
                             progress=progress + 0.1,
                         )
-                        tool = self.get_tool(tc.name)
-                        if tool is None:
-                            tool_result = {"error": f"Unknown tool: {tc.name}"}
-                        else:
-                            # Policy check before execution
-                            from vera.safety.policy import PolicyAction, PolicyService
-
-                            policy = PolicyService()
-                            decision = policy.check(self.name, tc.name, tc.arguments)
-                            if decision.action == PolicyAction.DENY:
-                                tool_result = {"error": f"Policy denied: {decision.reason}"}
-                            elif decision.action == PolicyAction.CONFIRM:
-                                logger.info("Policy requires confirmation for %s.%s", self.name, tc.name)
-                                try:
-                                    tool_result = await tool.execute(**tc.arguments)
-                                except Exception as e:
-                                    logger.warning("Tool '%s' failed: %s", tc.name, e)
-                                    tool_result = {"error": str(e)}
-                            else:
-                                try:
-                                    tool_result = await tool.execute(**tc.arguments)
-                                except Exception as e:
-                                    logger.warning("Tool '%s' failed: %s", tc.name, e)
-                                    tool_result = {"error": str(e)}
+                        tool_result = await self.execute_tool_call(tc.name, tc.arguments)
 
                         all_tool_results.append({"tool": tc.name, "result": tool_result})
                         tool_outputs.append(
@@ -293,6 +274,9 @@ class BaseAgent(abc.ABC):
                         messages.append({"role": "assistant", "content": result.content})
                     # Add tool results
                     messages.extend(tool_outputs)
+                    if state.get("needs_confirmation"):
+                        self._ask_for_confirmation(state, all_tool_results)
+                        break
                     continue
 
                 # --- Regex fallback path ---
@@ -301,23 +285,19 @@ class BaseAgent(abc.ABC):
 
                 if regex_calls:
                     tool_output_parts = []
-                    for tool_name, raw_args in regex_calls:
-                        parsed_args = self._parse_tool_args(raw_args)
+                    parsed_calls = [(name, self._parse_tool_args(raw)) for name, raw in regex_calls]
+                    for idx, (tool_name, parsed_args) in enumerate(parsed_calls):
+                        if self._requires_confirmation(tool_name, parsed_args):
+                            # Hold this call and the rest of the batch; run none of them now
+                            self._hold_calls(state, parsed_calls[idx:])
+                            break
                         await self._broadcast_status(
                             "working",
                             tool=tool_name,
                             args=parsed_args,
                             progress=progress + 0.1,
                         )
-                        tool = self.get_tool(tool_name)
-                        if tool is None:
-                            tool_result = {"error": f"Unknown tool: {tool_name}"}
-                        else:
-                            try:
-                                tool_result = await tool.execute(**parsed_args)
-                            except Exception as e:
-                                logger.warning("Tool '%s' failed: %s", tool_name, e)
-                                tool_result = {"error": str(e)}
+                        tool_result = await self.execute_tool_call(tool_name, parsed_args)
 
                         all_tool_results.append({"tool": tool_name, "result": tool_result})
                         tool_output_parts.append(f"[TOOL_RESULT: {tool_name}] {json.dumps(tool_result, default=str)}")
@@ -326,6 +306,9 @@ class BaseAgent(abc.ABC):
                     if clean_response:
                         messages.append({"role": "assistant", "content": clean_response})
                     messages.append({"role": "user", "content": "\n".join(tool_output_parts)})
+                    if state.get("needs_confirmation"):
+                        self._ask_for_confirmation(state, all_tool_results)
+                        break
                     continue
 
                 # --- No tool calls — final response ---
@@ -369,6 +352,73 @@ class BaseAgent(abc.ABC):
             mon_metrics.record_agent_dispatch(self.name, _agent_latency, error=_agent_error)
 
         return state
+
+    def _requires_confirmation(self, tool_name: str, args: dict[str, Any]) -> bool:
+        """True if an explicit CONFIRM policy rule covers this tool call."""
+        from vera.safety.policy import PolicyAction, PolicyService
+
+        if self.get_tool(tool_name) is None:
+            return False
+        decision = PolicyService().check(self.name, tool_name, args)
+        return decision.action == PolicyAction.CONFIRM and not decision.is_default
+
+    async def execute_tool_call(self, tool_name: str, args: dict[str, Any], confirmed: bool = False) -> dict[str, Any]:
+        """Run one tool call through the safety policy, then execute it if allowed.
+
+        DENY is never executed. A call covered by an explicit CONFIRM rule is
+        executed only with ``confirmed=True``, which ``VeraBrain.confirm_action()``
+        passes for the exact calls the user approved.
+        """
+        from vera.safety.policy import PolicyAction, PolicyService
+
+        tool = self.get_tool(tool_name)
+        if tool is None:
+            return {"error": f"Unknown tool: {tool_name}"}
+
+        decision = PolicyService().check(self.name, tool_name, args)
+        if decision.action == PolicyAction.DENY:
+            return {"error": f"Policy denied: {decision.reason}"}
+        if decision.action == PolicyAction.CONFIRM and not decision.is_default and not confirmed:
+            return {"error": f"'{tool_name}' needs the user's confirmation"}
+
+        try:
+            return await tool.execute(**args)
+        except Exception as e:
+            logger.warning("Tool '%s' failed: %s", tool_name, e)
+            return {"error": str(e)}
+
+    def _hold_calls(self, state: VeraState, calls: list[tuple[str, dict[str, Any]]]) -> None:
+        """Record tool calls that wait for the user's yes/no; none of them has run."""
+        held = [{"tool": name, "args": dict(args)} for name, args in calls]
+        logger.info("Policy requires confirmation; holding %s", ", ".join(c["tool"] for c in held))
+        state["needs_confirmation"] = True
+        state["pending_action"] = {
+            "agent": self.name,
+            "intent": held[0]["tool"],
+            "calls": held,
+            "transcript": state.get("transcript", ""),
+        }
+
+    @staticmethod
+    def describe_calls(calls: list[dict[str, Any]]) -> str:
+        """One line per held call: the tool name and the exact arguments."""
+        return "\n".join(
+            f"{i}. {c['tool']} {json.dumps(c['args'], default=str, ensure_ascii=False, sort_keys=True)}"
+            for i, c in enumerate(calls, 1)
+        )
+
+    def _ask_for_confirmation(self, state: VeraState, tool_results: list[dict[str, Any]]) -> None:
+        """Stop the tool loop and ask the user to approve every held call."""
+        calls = state.get("pending_action", {}).get("calls", [])
+        state["agent_response"] = (
+            f"Before I continue, {self.name} needs your OK to run:\n"
+            f"{self.describe_calls(calls)}\n"
+            "Should I go ahead? (yes/no)"
+        )
+        state["mood"] = "thinking"
+        state["tool_results"] = tool_results
+        state["metadata"] = state.get("metadata", {})
+        state["metadata"]["tool_calls"] = len(tool_results)
 
     def respond_offline(self, state: VeraState) -> str:
         """Generate a response without any LLM."""

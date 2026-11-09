@@ -35,6 +35,8 @@ class PolicyDecision:
     reason: str
     agent_name: str
     tool_name: str
+    # True when no rule or config list matched and CONFIRM is only the fallback.
+    is_default: bool = False
 
 
 # Default rules keyed by "agent.tool" patterns
@@ -303,4 +305,5 @@ class PolicyService:
             reason=f"No rule found for {specific_key}; defaulting to confirm",
             agent_name=agent_name,
             tool_name=tool_name,
+            is_default=True,
         )

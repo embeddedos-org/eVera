@@ -96,7 +96,13 @@ class VeraBrain:
         """Callback for SCREEN_CONTEXT events from VisionMonitor."""
         self._last_screen_context = data.get("description", "")
 
-    async def process(self, transcript: str, session_id: str | None = None, voice_mode: bool = False) -> VeraResponse:
+    async def process(
+        self,
+        transcript: str,
+        session_id: str | None = None,
+        voice_mode: bool = False,
+        confirmed: bool = False,
+    ) -> VeraResponse:
         """Process a user transcript through the full LangGraph pipeline.
 
         Runs the transcript through: enrich_memory → classify → safety_check →
@@ -105,9 +111,17 @@ class VeraBrain:
         @param transcript: The user's natural language input.
         @param session_id: Optional session identifier for multi-session support.
         @param voice_mode: If True, agents use concise spoken-style responses.
+        @param confirmed: True only when replaying a request whose intent the user
+            confirmed. It clears the intent-level confirmation for this request;
+            tool calls covered by a CONFIRM rule are still held and shown.
         @return VeraResponse with the agent's response, metadata, and mood.
         """
         metadata: dict[str, Any] = {}
+        if confirmed:
+            metadata["intent_confirmed"] = True
+        else:
+            # A new request replaces any question still waiting for a yes/no
+            self.cancel_action(session_id or "default")
         if self._last_screen_context:
             metadata["screen_context"] = self._last_screen_context
         if voice_mode:
@@ -158,10 +172,12 @@ class VeraBrain:
             )
 
     async def confirm_action(self, session_id: str) -> VeraResponse:
-        """Confirm a pending action — replay it through the pipeline.
+        """Confirm a pending action.
 
-        Called when the user confirms a previously requested action
-        that required explicit approval (e.g., file deletion, broker trade).
+        Held tool calls (``pending["calls"]``) run exactly as they were shown
+        to the user, once, without asking the model again. An intent-level
+        confirmation (no held calls yet) replays the request with the intent
+        gate cleared; any CONFIRM tool call it makes is held and shown again.
 
         @param session_id: Session ID to look up the pending action.
         @return VeraResponse with the confirmed action's result.
@@ -176,15 +192,19 @@ class VeraBrain:
                 mood="neutral",
             )
 
-        # Replay the pending action through the pipeline
+        # Clear the pending action first: a confirmation is good for one use only
+        self._pending_actions.pop(session_id, None)
+
+        if pending.get("calls"):
+            return await self._run_confirmed_calls(pending)
+
+        # Intent-level confirmation: replay the request with the intent gate cleared
         try:
             result = await self.process(
                 transcript=pending.get("transcript", ""),
                 session_id=session_id,
+                confirmed=True,
             )
-
-            # Clear the pending action
-            self._pending_actions.pop(session_id, None)
 
             return VeraResponse(
                 response=f"Done! ✅ {result.response}",
@@ -202,6 +222,42 @@ class VeraBrain:
                 tier=ModelTier.REFLEX,
                 mood="error",
             )
+
+    async def _run_confirmed_calls(self, pending: dict) -> VeraResponse:
+        """Execute the held tool calls exactly as stored, in order."""
+        from vera.brain.agents import get_agent
+        from vera.brain.agents.base import BaseAgent
+
+        agent_name = pending.get("agent", "")
+        agent = get_agent(agent_name)
+        if agent is None:
+            return VeraResponse(
+                response=f"I can't run that any more: agent '{agent_name}' is not available.",
+                agent="system",
+                tier=ModelTier.REFLEX,
+                mood="error",
+            )
+
+        lines = []
+        results = []
+        for call in pending["calls"]:
+            result = await agent.execute_tool_call(call["tool"], call.get("args", {}), confirmed=True)
+            results.append({"tool": call["tool"], "args": call.get("args", {}), "result": result})
+            status = "failed" if isinstance(result, dict) and result.get("error") else "done"
+            lines.append(f"{call['tool']}: {status}")
+
+        return VeraResponse(
+            response="Done! ✅\n" + BaseAgent.describe_calls(pending["calls"]) + "\n" + "\n".join(lines),
+            agent=agent_name,
+            tier=ModelTier.REFLEX,
+            intent="confirm",
+            mood="happy",
+            metadata={"tool_results": results},
+        )
+
+    def cancel_action(self, session_id: str) -> bool:
+        """Drop the pending action for a session. Returns True if one was pending."""
+        return getattr(self, "_pending_actions", {}).pop(session_id, None) is not None
 
     def store_pending_action(self, session_id: str, action: dict) -> None:
         """Store a pending action for later confirmation.

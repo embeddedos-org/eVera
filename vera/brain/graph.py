@@ -216,8 +216,11 @@ def build_graph(
 
         # Policy check
         decision = policy_service.check(agent_name, intent)
-        state["safety_approved"] = decision.action == PolicyAction.ALLOW
-        state["needs_confirmation"] = decision.action == PolicyAction.CONFIRM
+        confirmed = bool(state.get("metadata", {}).get("intent_confirmed"))
+        state["safety_approved"] = decision.action == PolicyAction.ALLOW or (
+            confirmed and decision.action == PolicyAction.CONFIRM
+        )
+        state["needs_confirmation"] = decision.action == PolicyAction.CONFIRM and not confirmed
 
         if decision.action == PolicyAction.DENY:
             state["safety_approved"] = False
@@ -292,6 +295,13 @@ def build_graph(
             return state
 
         state = await agent.run(state)
+
+        # A tool call held by a CONFIRM policy rule: remember it for confirm_action()
+        if state.get("needs_confirmation") and state.get("pending_action"):
+            from vera.core import VeraBrain
+
+            VeraBrain().store_pending_action(state.get("session_id", "default"), state["pending_action"])
+
         await emit_pipeline_event(
             "agent",
             "done",
