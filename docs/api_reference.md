@@ -176,11 +176,12 @@ View audit log (last 100 entries).
 
 ### `POST /webhook/tradingview`
 
-TradingView alert webhook. Requires `X-Webhook-Secret` header if `VERA_SERVER_WEBHOOK_SECRET` is set.
+TradingView alert webhook. The caller must prove it knows `VERA_SERVER_WEBHOOK_SECRET`, either in the `X-Webhook-Secret` header or in a `"secret"` field of the JSON body (TradingView alerts cannot set custom headers, so put it in the alert message). The `secret` field is removed before the payload is used. If the setting is empty the endpoint is disabled and returns `503`; a missing or wrong secret returns `403`.
 
 **Request:**
 ```json
 {
+  "secret": "<VERA_SERVER_WEBHOOK_SECRET>",
   "action": "buy",
   "symbol": "AAPL",
   "quantity": 10

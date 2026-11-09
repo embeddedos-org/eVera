@@ -12,6 +12,7 @@ Telegram).
 from __future__ import annotations
 
 import asyncio
+import hmac
 import json
 import logging
 import time
@@ -221,12 +222,29 @@ def create_app(brain: VeraBrain | None = None) -> FastAPI:
 
         return response
 
-    def verify_webhook_secret(request: Request):
-        """Verify webhook secret for trading webhooks."""
-        if not settings.server.webhook_secret:
-            return  # No secret configured
-        secret = request.headers.get("X-Webhook-Secret", "")
-        if secret != settings.server.webhook_secret:
+    WEBHOOK_SECRET_FIELD = "secret"
+
+    def _secret_matches(supplied: Any, expected: str) -> bool:
+        return isinstance(supplied, str) and hmac.compare_digest(supplied.encode(), expected.encode())
+
+    def verify_webhook_secret(request: Request, body: Any) -> None:
+        """Verify the webhook secret for trading webhooks.
+
+        The secret may come in the X-Webhook-Secret header or, because
+        TradingView alerts cannot set custom headers, in the JSON body field
+        "secret". The body field is removed from `body` here, before the
+        payload is used or logged anywhere.
+
+        Fails closed: with no VERA_SERVER_WEBHOOK_SECRET configured the webhook
+        is disabled, because it places trades for whoever calls it.
+        """
+        body_secret = body.pop(WEBHOOK_SECRET_FIELD, None) if isinstance(body, dict) else None
+        expected = settings.server.webhook_secret
+        if not expected:
+            logger.warning("TradingView webhook rejected: VERA_SERVER_WEBHOOK_SECRET is not set")
+            raise HTTPException(status_code=503, detail="Webhook disabled: no webhook secret configured")
+        header_secret = request.headers.get("X-Webhook-Secret")
+        if not (_secret_matches(header_secret, expected) or _secret_matches(body_secret, expected)):
             raise HTTPException(status_code=403, detail="Invalid webhook secret")
 
     # Store brain on app state
@@ -280,9 +298,14 @@ def create_app(brain: VeraBrain | None = None) -> FastAPI:
     @app.post("/webhook/tradingview")
     async def tradingview_webhook(request: Request):
         """Receive TradingView webhook alerts and execute trades."""
-        verify_webhook_secret(request)
         try:
             body = await request.json()
+        except ValueError:
+            body = None
+        verify_webhook_secret(request, body)
+        try:
+            if not isinstance(body, dict):
+                return {"status": "error", "message": "Webhook body must be a JSON object"}
             action = body.get("action", "")
             symbol = body.get("symbol", "")
             quantity = body.get("quantity", 0)

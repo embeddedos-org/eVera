@@ -216,7 +216,8 @@ print("  PASS  POST /chat/stream — endpoint registered (source verified)")
 # ── 7. Webhooks ──
 print("\n--- Webhooks ---")
 r = client.post("/webhook/tradingview", json={"action": "buy", "symbol": "AAPL", "quantity": 10})
-test("POST /webhook/tradingview", r, check_body=lambda d: True)
+# No VERA_SERVER_WEBHOOK_SECRET is set here, so the webhook must refuse to trade
+test("POST /webhook/tradingview (no secret configured)", r, 503)
 
 r = client.post("/webhook/slack", json={"type": "url_verification", "challenge": "test"})
 test("POST /webhook/slack", r, check_body=lambda d: True)

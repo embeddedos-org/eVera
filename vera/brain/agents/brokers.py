@@ -384,8 +384,8 @@ class TradingViewWebhookTool(Tool):
                     "1. Create an Alert on any chart\n"
                     "2. In 'Notifications', enable 'Webhook URL'\n"
                     f"3. Paste this URL: {webhook_url}\n"
-                    "4. In the alert message, use this JSON format:\n"
-                    '   {"action": "buy", "symbol": "AAPL", "quantity": 10, "broker": "alpaca"}\n'
+                    "4. In the alert message, use this JSON format, with your VERA_SERVER_WEBHOOK_SECRET:\n"
+                    '   {"secret": "<VERA_SERVER_WEBHOOK_SECRET>", "action": "buy", "symbol": "AAPL", "quantity": 10, "broker": "alpaca"}\n'
                     "5. Vera will auto-execute the trade when the alert fires!"
                 ),
             }
