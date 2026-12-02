@@ -192,7 +192,7 @@ class WeeklyReviewTool(Tool):
         now = datetime.now()
 
         if week_str == "this_week":
-            week_str = now.strftime("%Y-W%V")
+            week_str = now.strftime("%G-W%V")
 
         _ensure_dirs()
 
@@ -249,11 +249,12 @@ class MonthlyReviewTool(Tool):
 
         _ensure_dirs()
 
-        # Weekly reviews are saved as "<%Y-W%V>.json" (see WeeklyReviewTool), so
-        # name every week that has a day in this month the same way.
+        # Weekly reviews are saved as "<ISO-year>-W<ISO-week>.json", so name
+        # every week that has a day in this month the same way.  %G gives the
+        # ISO year, which can differ from %Y at year boundaries.
         week_ids: list[str] = []
         for day_num in range(1, calendar.monthrange(year, month)[1] + 1):
-            week_id = first_day.replace(day=day_num).strftime("%Y-W%V")
+            week_id = first_day.replace(day=day_num).strftime("%G-W%V")
             if week_id not in week_ids:
                 week_ids.append(week_id)
 

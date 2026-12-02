@@ -55,15 +55,14 @@ async def test_week_spanning_two_months_counts_in_both(reviews_dir):
 
 
 async def test_january_uses_the_names_weekly_review_writes(reviews_dir):
-    # WeeklyReviewTool names a week with "%Y-W%V": on Fri 1 Jan 2027 that is
-    # "2027-W53"; the next week is "2027-W01". "2026-W53" is the name for
-    # 28-31 Dec 2026. Sun 31 Jan 2027 is in week 4; Mon 1 Feb starts week 5.
+    # Fri 1 Jan 2027 is in ISO week 53 of *2026* (%G = 2026, %V = 53).
+    # The next Monday (4 Jan) starts 2027-W01.  Sun 31 Jan is in 2027-W04.
     for week_id in ["2026-W53", "2027-W53", "2027-W01", "2027-W04", "2027-W05", "2027-W10"]:
         _write_week(reviews_dir, week_id)
 
     result = await MonthlyReviewTool().execute(month="2027-01")
 
-    assert _weeks(result) == ["2027-W53", "2027-W01", "2027-W04"]
+    assert _weeks(result) == ["2026-W53", "2027-W01", "2027-W04"]
 
 
 async def test_month_without_weekly_reviews(reviews_dir):
