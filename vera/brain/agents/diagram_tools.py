@@ -336,7 +336,7 @@ class GenerateFlowchartTool(Tool):
             for stmt in stmts:
                 if isinstance(stmt, ast.If):
                     cond_id = next_id()
-                    test_str = _unparse_safe(stmt.test)[:40]
+                    test_str = _mermaid_escape(_unparse_safe(stmt.test)[:40])
                     lines.append(f'    {cond_id}{{"{test_str}"}}')
                     if prev_id:
                         lines.append(f"    {prev_id} --> {cond_id}")
@@ -376,7 +376,7 @@ class GenerateFlowchartTool(Tool):
                         label = f"for {target_str} in {iter_str}"
                     else:
                         label = f"while {_unparse_safe(stmt.test)[:30]}"
-                    lines.append(f'    {loop_id}{{"{label}"}}')
+                    lines.append(f'    {loop_id}{{"{_mermaid_escape(label)}"}}')
                     if prev_id:
                         lines.append(f"    {prev_id} --> {loop_id}")
 
@@ -409,7 +409,7 @@ class GenerateFlowchartTool(Tool):
 
                 elif isinstance(stmt, ast.Return):
                     ret_id = next_id()
-                    val_str = _unparse_safe(stmt.value)[:30] if stmt.value else ""
+                    val_str = _mermaid_escape(_unparse_safe(stmt.value)[:30]) if stmt.value else ""
                     lines.append(f'    {ret_id}(["return {val_str}"])')
                     if prev_id:
                         lines.append(f"    {prev_id} --> {ret_id}")
@@ -417,7 +417,7 @@ class GenerateFlowchartTool(Tool):
 
                 elif isinstance(stmt, ast.Assign):
                     assign_id = next_id()
-                    targets_str = ", ".join(_unparse_safe(t)[:20] for t in stmt.targets)
+                    targets_str = _mermaid_escape(", ".join(_unparse_safe(t)[:20] for t in stmt.targets))
                     lines.append(f'    {assign_id}["{targets_str} = ..."]')
                     if prev_id:
                         lines.append(f"    {prev_id} --> {assign_id}")
@@ -425,7 +425,7 @@ class GenerateFlowchartTool(Tool):
 
                 elif isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Call):
                     call_id = next_id()
-                    call_str = _unparse_safe(stmt.value)[:40]
+                    call_str = _mermaid_escape(_unparse_safe(stmt.value)[:40])
                     lines.append(f'    {call_id}["{call_str}"]')
                     if prev_id:
                         lines.append(f"    {prev_id} --> {call_id}")
@@ -551,6 +551,11 @@ def _get_name(node: ast.expr) -> str:
     elif isinstance(node, ast.Attribute):
         return f"{_get_name(node.value)}.{node.attr}"
     return ""
+
+
+def _mermaid_escape(text: str) -> str:
+    """Escape characters that break Mermaid label syntax."""
+    return text.replace('"', "#quot;")
 
 
 def _unparse_safe(node: ast.expr | None) -> str:
