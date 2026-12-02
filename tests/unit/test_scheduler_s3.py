@@ -567,6 +567,19 @@ class TestSendDailyBriefing:
         assert len(received) == 1
         assert "event(s) today" not in received[0]["message"]
 
+    async def test_closing_message_separated_by_blank_line(self, recorder, data_dir):
+        """Regression: bare ``parts.append`` (no-op) omitted the separator."""
+        record, received = recorder
+        today = datetime.now().strftime("%Y-%m-%d")
+        (data_dir / "calendar.json").write_text(
+            json.dumps([{"date": today, "time": "09:00", "title": "Demo"}])
+        )
+        await make_scheduler(record)._send_daily_briefing()
+        message = received[0]["message"]
+        assert "\n\n\nLet me know how I can help today!" in message, (
+            "Expected an empty-line separator (parts.append('')) before the closing"
+        )
+
 
 # ---------------------------------------------------------------------------
 # Loop gates + the daily-review loop preservation test

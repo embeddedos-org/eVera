@@ -323,7 +323,7 @@ class ProactiveScheduler:
             except Exception as e:
                 logger.warning("Failed to load reminders for briefing: %s", e)
 
-        parts.append
+        parts.append("")
 
         parts.append("\nLet me know how I can help today! 💪")
 
