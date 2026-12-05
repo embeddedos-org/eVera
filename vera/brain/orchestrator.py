@@ -229,7 +229,8 @@ class VeraOrchestrator:
                 return_exceptions=True,
             )
             for t in ready:
-                completed_ids.add(t.id)
+                if t.status == "done":
+                    completed_ids.add(t.id)
 
     async def _execute_subtask(
         self,
