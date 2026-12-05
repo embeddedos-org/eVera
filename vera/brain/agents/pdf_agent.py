@@ -83,18 +83,18 @@ class PDFSplitTool(Tool):
         try:
             import PyPDF2
 
+            writer = PyPDF2.PdfWriter()
             with open(kw["file_path"], "rb") as f:
                 reader = PyPDF2.PdfReader(f)
-                writer = PyPDF2.PdfWriter()
-            pages_str = kw.get("pages", "1")
-            if "-" in pages_str:
-                s, e = map(int, pages_str.split("-"))
-                page_nums = range(s - 1, e)
-            else:
-                page_nums = [int(p) - 1 for p in pages_str.split(",")]
-            for p in page_nums:
-                if p < len(reader.pages):
-                    writer.add_page(reader.pages[p])
+                pages_str = kw.get("pages", "1")
+                if "-" in pages_str:
+                    s, e = map(int, pages_str.split("-"))
+                    page_nums = range(s - 1, e)
+                else:
+                    page_nums = [int(p) - 1 for p in pages_str.split(",")]
+                for p in page_nums:
+                    if p < len(reader.pages):
+                        writer.add_page(reader.pages[p])
             out = kw.get("output", "split.pdf")
             with open(out, "wb") as f:
                 writer.write(f)
