@@ -74,9 +74,9 @@ class VoiceActivityDetector:
                 self._state = VADState.SPEECH
                 self._speech_chunks = 1
                 self._silence_chunks = 0
-                # Flush ring buffer into audio buffer (pre-speech context)
+                # Flush ring buffer into audio buffer (pre-speech context).
+                # The ring buffer already ends with this chunk.
                 self._audio_buffer = bytearray(b"".join(self._ring_buffer))
-                self._audio_buffer.extend(chunk)
                 logger.debug("Speech started")
 
         elif self._state == VADState.SPEECH:
