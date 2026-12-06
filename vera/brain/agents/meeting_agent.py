@@ -173,8 +173,12 @@ class CreateTasksFromMeetingTool(Tool):
             except (OSError, json.JSONDecodeError):
                 todos = []
 
+            # list_todos completes and deletes by ID, so give each item the
+            # next number after the highest ID already in the file.
+            next_id = max((int(t["id"]) for t in todos if str(t.get("id", "")).isdigit()), default=0) + 1
             for item in action_items:
                 todo = {
+                    "id": str(next_id),
                     "text": f"[Meeting] {item.get('task', '')}",
                     "done": False,
                     "priority": item.get("priority", "medium"),
@@ -185,6 +189,7 @@ class CreateTasksFromMeetingTool(Tool):
                 }
                 todos.append(todo)
                 todos_created += 1
+                next_id += 1
 
             todos_path.write_text(json.dumps(todos, indent=2, default=str))
 
