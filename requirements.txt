@@ -93,4 +93,4 @@ pytesseract>=0.3.10
 PyGetWindow>=0.0.9
 
 # 3D Agent
-trimesh>=4.0.0
+trimesh>=5.2.2
