@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -73,7 +74,7 @@ class DealFinderTool(Tool):
             from duckduckgo_search import DDGS
 
             with DDGS() as d:
-                results = list(d.text(f"{kw['query']} coupon deal discount 2025", max_results=5))
+                results = list(d.text(f"{kw['query']} coupon deal discount {date.today().year}", max_results=5))
             return {"status": "success", "deals": [{"title": r["title"], "url": r["href"]} for r in results]}
         except Exception as e:
             return {"status": "error", "message": str(e)}
@@ -127,7 +128,7 @@ class ProductReviewTool(Tool):
             from duckduckgo_search import DDGS
 
             with DDGS() as d:
-                results = list(d.text(f"{kw['product']} review rating 2025", max_results=5))
+                results = list(d.text(f"{kw['product']} review rating {date.today().year}", max_results=5))
             return {
                 "status": "success",
                 "reviews": [{"title": r["title"], "url": r["href"], "info": r.get("body", "")} for r in results],
