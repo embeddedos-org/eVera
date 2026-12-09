@@ -42,7 +42,7 @@ tool_count = 0
 for root, dirs, files in os.walk("vera/brain/agents"):
     for f in files:
         if f.endswith(".py") and f != "__init__.py":
-            with open(path, encoding="utf-8") as fh:
+            with open(os.path.join(root, f), encoding="utf-8") as fh:
                 tree = ast.parse(fh.read())
                 for node in ast.walk(tree):
                     if isinstance(node, ast.ClassDef):
