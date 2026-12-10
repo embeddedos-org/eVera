@@ -233,6 +233,11 @@ class SchedulePostTool(Tool):
                 post_time = datetime.fromisoformat(schedule_at)
             except ValueError:
                 post_time = datetime.now() + timedelta(hours=1)
+            # Post times are stored and compared as naive local time (here and in
+            # the scheduler), so turn "...Z" or "+05:30" into the same instant in
+            # local time.
+            if post_time.tzinfo is not None:
+                post_time = post_time.astimezone().replace(tzinfo=None)
 
         tag_list = [t.strip().lstrip("#") for t in hashtags.split(",") if t.strip()] if hashtags else []
         full_content = content
