@@ -195,7 +195,8 @@ class CodeReviewTool(Tool):
         if scope == "staged":
             diff_result = _run_git(["diff", "--staged"], cwd=repo)
         elif scope == "last_commit":
-            diff_result = _run_git(["diff", "HEAD~1"], cwd=repo)
+            # Compare the two commits: "diff HEAD~1" alone would also pick up uncommitted edits.
+            diff_result = _run_git(["diff", "HEAD~1", "HEAD"], cwd=repo)
         else:
             diff_result = _run_git(["diff", f"main...{scope}"], cwd=repo)
 
