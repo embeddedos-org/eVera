@@ -33,14 +33,16 @@ TELEGRAM_BOT_TOKEN = os.getenv("VERA_TELEGRAM_BOT_TOKEN", "")
 # ============================================================
 
 
-async def handle_slack_event(body: dict, headers: dict, brain: Any) -> dict:
+async def handle_slack_event(
+    body: dict, headers: dict, brain: Any, *, raw_body: bytes = b""
+) -> dict:
     """Handle incoming Slack events (messages, slash commands)."""
     # URL verification challenge
     if body.get("type") == "url_verification":
         return {"challenge": body["challenge"]}
 
     # Verify request signature
-    if SLACK_SIGNING_SECRET and not _verify_slack_signature(body, headers):
+    if SLACK_SIGNING_SECRET and not _verify_slack_signature(raw_body, headers):
         return {"error": "Invalid signature"}
 
     event = body.get("event", {})
@@ -77,20 +79,24 @@ async def _send_slack_message(channel: str, text: str) -> None:
         logger.warning("Slack send failed: %s", e)
 
 
-def _verify_slack_signature(body: dict, headers: dict) -> bool:
-    """Verify Slack request signature."""
+def _verify_slack_signature(raw_body: bytes, headers: dict) -> bool:
+    """Verify Slack request signature.
+
+    Slack computes its HMAC over the raw HTTP body bytes, so the
+    base string must use those bytes, not a re-serialised dict.
+    """
     timestamp = headers.get("x-slack-request-timestamp", "")
     signature = headers.get("x-slack-signature", "")
 
     if abs(time.time() - int(timestamp or 0)) > 300:
         return False
 
-    sig_basestring = f"v0:{timestamp}:{json.dumps(body)}"
+    sig_basestring = f"v0:{timestamp}:".encode() + raw_body
     my_sig = (
         "v0="
         + hmac.new(
             SLACK_SIGNING_SECRET.encode(),
-            sig_basestring.encode(),
+            sig_basestring,
             hashlib.sha256,
         ).hexdigest()
     )
