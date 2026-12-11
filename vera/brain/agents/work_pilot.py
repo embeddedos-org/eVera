@@ -221,6 +221,14 @@ class CompleteWorkItemTool(Tool):
             repo_path=repo,
         )
 
+        if pr_result.get("status") != "success":
+            # Leave the work item in progress and Jira untouched: no PR exists.
+            reason = pr_result.get("message") or pr_result.get("error") or "unknown error"
+            return {
+                "status": "error",
+                "message": f"Committed and pushed '{branch}', but the PR could not be created: {reason}",
+            }
+
         pr_url = pr_result.get("pr_url", "")
 
         # 5. Update Jira — move to "In Review"
