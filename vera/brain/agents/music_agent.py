@@ -53,6 +53,11 @@ class SpotifyControlTool(Tool):
                 if t:
                     sp.start_playback(uris=[t["uri"]])
                     return {"status": "success", "track": t["name"], "artist": t["artists"][0]["name"]}
+                return {"status": "error", "message": f"No Spotify track found for '{query}'"}
+            elif action == "play":
+                # No query: resume what was playing (the counterpart of "pause")
+                sp.start_playback()
+                return {"status": "success", "action": "resumed"}
             elif action == "pause":
                 sp.pause_playback()
                 return {"status": "success", "action": "paused"}
