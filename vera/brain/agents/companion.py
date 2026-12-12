@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+import re
 from datetime import datetime
 
 from vera.brain.agents.base import BaseAgent, Tool
@@ -91,8 +92,13 @@ class CompanionAgent(BaseAgent):
         intent = state.get("intent", "")
         user_name = state.get("user_name", "")
 
-        # Name introduction detection
-        if any(phrase in transcript for phrase in ["my name is", "call me", "i'm ", "i am "]):
+        # Name introduction detection: "my name is X" / "call me X", or "I'm X" /
+        # "I am X" where X is the name just learned, not "I'm feeling sad" or "I am so bored"
+        introduced = "my name is" in transcript or "call me" in transcript
+        if not introduced and user_name:
+            intro = rf"\b(?:i'm|i am)\s+{re.escape(user_name.lower())}\b"
+            introduced = re.search(intro, transcript) is not None
+        if introduced:
             if user_name:
                 return f"Nice to meet you, {user_name}! 🎉 I'm Vera, your buddy! I'll remember your name. What can I do for you?"
             return "Nice to meet you! 🎉 I'm Vera, your buddy! What can I help you with?"
