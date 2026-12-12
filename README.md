@@ -1,348 +1,323 @@
-# eVera — Your Sovereign AI Agent
+# eVera
 
-[![Version](https://img.shields.io/badge/version-3.0.0-6c63ff?style=for-the-badge)](https://github.com/embeddedos-org/eVera/releases/latest)
 [![Build](https://img.shields.io/github/actions/workflow/status/embeddedos-org/eVera/evera.yml?branch=master&style=for-the-badge&label=CI)](https://github.com/embeddedos-org/eVera/actions)
-[![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android%20%7C%20iOS%20%7C%20Web%20%7C%20VS%20Code-success?style=for-the-badge)](#download)
-[![Offline](https://img.shields.io/badge/works-100%25%20offline-success?style=for-the-badge)](#offline-llms)
 [![License](https://img.shields.io/badge/license-MIT-green?style=for-the-badge)](LICENSE)
 
-eVera is a fully autonomous personal AI agent that works **completely offline**, on your **local network**, or with the **full internet**. It controls your computer, runs 160+ local AI models, speaks with a 3D animated avatar, and is available on every platform — Web, Desktop, Mobile, and VS Code.
+eVera is a local-first, multi-agent personal AI assistant. A Python/FastAPI
+backend routes each request to a specialized agent, runs on local models
+(Ollama, LM Studio, Jan, llama.cpp) or on cloud LLMs, and serves a web UI with a
+3D avatar and browser voice output. Electron desktop, VS Code, browser-extension
+and mobile clients connect to the same backend.
 
----
+## Status
 
-## Download
+**Beta / experimental.** Not production-ready.
 
-Pre-built installers are published automatically on every tagged release via GitHub Actions CI. No Python, Node.js, or any other dependency needs to be installed manually.
+- Package version in `pyproject.toml`: **3.0.1** (classifier `Development Status :: 4 - Beta`).
+- The newest GitHub release tag is `v3.0.1`. The release currently marked
+  *Latest* is `v2.3.0`. **No installer binaries are attached to the v2.x or v3.x
+  releases** (the v3.x releases only carry a promo video). A few older releases
+  (`v0.9.0`, `v1.0.3`) have 0.9.0-era desktop installers that are far behind the
+  current code. The CI workflow has jobs to build installers on `v*` tags (see
+  [CI](#ci)), but you should install from source for now.
+- The Python test suite runs in CI on Python 3.11 and 3.12 on Ubuntu, macOS and
+  Windows ([`.github/workflows/evera.yml`](.github/workflows/evera.yml)).
+- The backend can take real actions on your computer and network (shell,
+  mouse/keyboard, files, SSH). Use it on a machine you control. Before you expose
+  the server beyond `localhost`, set an API key (`VERA_SERVER_API_KEY`) and review
+  [docs/security.md](docs/security.md).
+- Maturity differs by surface:
 
-| Platform | Download | Install |
+| Surface | Location | State |
 |---|---|---|
-| **Windows** | [`Vera-Setup-*.exe`](https://github.com/embeddedos-org/eVera/releases/latest) | Run the installer — everything is bundled |
-| **macOS** | [`Vera-*.dmg`](https://github.com/embeddedos-org/eVera/releases/latest) | Open DMG → drag Vera to Applications |
-| **Linux (AppImage)** | [`Vera-*.AppImage`](https://github.com/embeddedos-org/eVera/releases/latest) | `chmod +x Vera-*.AppImage && ./Vera-*.AppImage` |
-| **Linux (deb)** | [`Vera-*.deb`](https://github.com/embeddedos-org/eVera/releases/latest) | `sudo dpkg -i Vera-*.deb` |
-| **Android** | [`Vera-*.apk`](https://github.com/embeddedos-org/eVera/releases/latest) | Enable "Install from unknown sources" → tap APK |
-| **Android Auto** | [`Vera-Auto-*.apk`](https://github.com/embeddedos-org/eVera/releases/latest) | Install on phone → connect to car |
-| **Wear OS** | [`Vera-Wear-*.apk`](https://github.com/embeddedos-org/eVera/releases/latest) | Sideload or install via Play Store |
-| **iOS** | [`Vera.xcarchive.zip`](https://github.com/embeddedos-org/eVera/releases/latest) | Open in Xcode → distribute to device |
-| **Web (PWA)** | [Open in browser](http://localhost:8000) | Install from browser address bar (Chrome/Edge/Safari) |
-| **VS Code** | [`evera-ai.vsix`](https://github.com/embeddedos-org/eVera/releases/latest) | `code --install-extension evera-ai.vsix` |
+| Backend + web UI (PWA) | `vera/`, `main.py` | Main, actively developed surface |
+| Desktop app (Electron) | `electron/` | Wraps the backend. Built by CI on tags. |
+| VS Code extension | `vscode-extension/` | Version 1.0.0. Built by CI on tags. |
+| Browser extension (Manifest V3) | `extension/` | Version 1.0.0. No CI job. |
+| Mobile (React Native) | `mobile/` | Incomplete. JS/TS app source, partial Android Gradle modules (phone, Android Auto, Wear OS), iOS CarPlay Swift files only. There is no complete Xcode project. |
 
-> All binaries are built and published automatically by GitHub Actions on every `v*` tag push.
-> See [Actions](https://github.com/embeddedos-org/eVera/actions) for live build status.
+## What it does
 
----
+### Operating modes
 
-## One-Command Install (from source)
+Three modes control which agents and LLM providers are allowed. The default is
+`local`. You can switch with `VERA_OPERATING_MODE=local|lan|www`, with
+`POST /mode`, or with the selector in the web UI header
+([`vera/operating_mode.py`](vera/operating_mode.py)).
 
-### Linux / macOS
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/embeddedos-org/eVera/master/install.sh | bash
-```
-
-This single command clones the repo, installs Python 3.12, creates a virtual environment, installs all Python packages, installs system libraries (tesseract, ffmpeg, portaudio, xdotool), installs Playwright Chromium, installs Ollama, pulls a default offline model, and installs Electron dependencies. Nothing else is needed.
-
-### Windows (PowerShell)
-
-```powershell
-irm https://raw.githubusercontent.com/embeddedos-org/eVera/master/setup.ps1 | iex
-```
-
-### After Setup
-
-```bash
-source .venv/bin/activate      # Linux/Mac
-# .venv\Scripts\activate       # Windows
-
-python main.py --mode server
-# Open http://localhost:8000
-```
-
-For full manual installation steps, see [INSTALL.md](INSTALL.md).
-
----
-
-## How eVera Compares
-
-| Feature | eVera | Manus | ChatGPT | Claude | OpenClaw | Cursor | AnythingLLM | AutoGen |
-|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| **Fully offline (no internet)** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ❌ |
-| **Runs on your hardware** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ |
-| **3D animated avatar** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| **Multi-accent voice (TTS)** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| **Computer / OS control** | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| **LAN / org network access** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| **LOCAL / LAN / WWW modes** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| **Virtual LLM router** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| **RAG knowledge base** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ❌ |
-| **Multi-agent crew** | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
-| **Workflow automation** | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| **VS Code extension** | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ | ❌ | ❌ |
-| **WhatsApp integration** | ✅ | ❌ | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ |
-| **Telegram integration** | ✅ | ❌ | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ |
-| **Discord integration** | ✅ | ❌ | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ |
-| **Web PWA** | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ❌ |
-| **Desktop app** | ✅ | ❌ | ❌ | ✅ | ❌ | ✅ | ✅ | ❌ |
-| **Mobile app (Android/iOS)** | ✅ | ❌ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
-| **Android Auto** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| **Wear OS** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| **54+ specialized agents** | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
-| **160+ LLM models** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| **Ollama offline models** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ❌ |
-| **LM Studio / Jan / llama.cpp** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ❌ |
-| **Open source** | ✅ | ❌ | ❌ | ❌ | ✅ | ❌ | ✅ | ✅ |
-| **Free (no subscription)** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ |
-| **Data stays on your machine** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ |
-
----
-
-## Operating Modes
-
-eVera works in three distinct modes, selectable from the header dropdown at any time.
-
-| Mode | Internet Required | LLMs Available | Computer Control | LAN Access |
-|---|---|---|---|---|
-| **LOCAL** | No | Ollama, LM Studio, Jan, llama.cpp | Full | No |
-| **LAN** | No | All offline + LAN-hosted servers | Full | Yes |
-| **WWW** | Yes | All 100+ models including cloud | Full | Yes |
-
-Switch modes without restarting — the agent adapts its tool set and model selection automatically.
-
----
-
-## Offline LLMs
-
-eVera works completely without internet using Ollama. Pull any model after setup:
-
-```bash
-# Recommended — best balance of quality and speed
-ollama pull qwen3:8b          # 5 GB
-ollama pull llama3.2:3b       # 2 GB — fastest
-ollama pull deepseek-r1:7b    # 5 GB — best reasoning
-ollama pull qwen2.5-coder:7b  # 5 GB — best code
-
-# Ultra-low RAM (under 4 GB)
-ollama pull qwen3:0.6b        # 400 MB
-ollama pull llama3.2:1b       # 700 MB
-
-# High-end hardware
-ollama pull qwen3:32b         # 20 GB
-ollama pull llama3.3:70b      # 40 GB
-```
-
-eVera also auto-detects and integrates with:
-
-| Tool | Default Port | Notes |
+| Mode | Allowed LLM providers | Notes |
 |---|---|---|
-| **LM Studio** | 1234 | Load any GGUF model, start local server |
-| **Jan AI** | 1337 | Load any model, enable API server |
-| **llama.cpp** | 8080 | `./llama-server -m model.gguf --port 8080` |
+| **LOCAL** | Ollama, LM Studio, Jan, llama.cpp | No internet needed. Only an allow-list of 18 agents runs (companion, coder, computer use, writer, planner and others). Internet agents such as browser, research, finance and travel are blocked. |
+| **LAN** | LOCAL providers + LAN-hosted model servers | Adds the network, DevOps, database, automation and cybersecurity agents (23 in total). |
+| **WWW** | All configured providers, including cloud | All agents available |
 
-All three appear in the model selector under green `🟢` groups, sorted before cloud providers.
+Provider lists come from `ZONE_PROVIDER_POLICY` in
+[`vera/providers/models.py`](vera/providers/models.py). Separately, the server
+classifies incoming connections as local, LAN or WWW. Each zone has its own
+authentication and rate-limit settings (`vera/network_zones.py`, `config.py`).
 
----
+### Agents and tools
 
-## Features
+- **41 agents registered by default** in
+  [`vera/brain/agents/__init__.py`](vera/brain/agents/__init__.py). They cover
+  companion chat, coding, git, writing, planning, calendar, research, browser
+  automation, computer use, data analysis, spreadsheets, PDF, presentations,
+  diagrams, translation, education, music, finance, shopping, travel, social
+  media, DevOps, cybersecurity, databases, APIs, networking/LAN, and more.
+- **Optional agents**, enabled through config: mobile control, job hunter,
+  Jira + work pilot, and media factory.
+- **Plugins** load from `plugins/` (example: `plugins/_example_plugin.py`; the
+  repo ships `plugins/live_trading.py`).
+- About **320 tool classes** across agents and plugins, as counted by `python audit.py`.
+- Multi-agent crews ([`vera/brain/crew.py`](vera/brain/crew.py)) and a workflow
+  engine ([`vera/brain/workflow.py`](vera/brain/workflow.py)).
+- A rule-based safety policy decides whether each action is allowed, needs
+  confirmation, or is denied ([`vera/safety/policy.py`](vera/safety/policy.py)).
+  There is also a PII/privacy guard (`vera/safety/privacy.py`).
 
-### Computer Control (LOCAL mode)
-eVera can control any function of the running computer system:
+### Models and routing
 
-- **Screen**: take screenshots, read screen content, find UI elements
-- **Mouse & Keyboard**: click, type, drag, scroll — full desktop automation
-- **Files**: read, write, move, search, compress, extract
-- **Applications**: launch, close, interact with any app
-- **System**: manage processes, services, network interfaces, power state
-- **Browser**: full web automation via Playwright (Chromium)
-- **Terminal**: execute shell commands, run scripts, manage environments
+- [`vera/providers/models.py`](vera/providers/models.py) defines **159 model
+  entries across 12 providers**. 123 of them are offline (Ollama, LM Studio,
+  Jan, llama.cpp). The cloud providers are OpenAI, Anthropic, Google Gemini,
+  Groq, Mistral, DeepSeek, Together and Perplexity. Calls go through LiteLLM.
+- A virtual router ([`vera/providers/virtual_router.py`](vera/providers/virtual_router.py))
+  picks a model by task type. It checks whether each model is available and
+  falls back to the next candidate. First-choice candidates:
 
-### 3D Avatar
-A real-time 3D holographic avatar (Three.js WebGL) is displayed alongside the chat panel. The avatar:
-- Animates through 8 expressions: idle, thinking, speaking, happy, excited, sad, error, listening
-- Responds to voice amplitude in real time (mouth movement)
-- Falls back to an animated 2D canvas face if WebGL is unavailable
-- Is visible on desktop, web, and mobile (bottom tab on mobile)
-
-### Voice — Multi-Accent TTS
-All browser-native TTS voices are available in the voice selector, grouped by language and accent. Local (offline) voices are marked with `●`, network voices with `○`. Selection is saved across sessions.
-
-### Virtual LLM Router
-
-eVera's **Virtual LLM Router** automatically selects the best available model for each task — no manual model selection needed:
-
-| Task | Preferred Offline Model | Cloud Fallback |
+| Task | First offline candidate | Cloud candidates (WWW mode only) |
 |---|---|---|
-| Coding | `qwen2.5-coder:7b` | `gpt-4o` |
-| Reasoning / math | `qwq:32b` | `o3-mini` |
-| Vision | `llava:13b` | `gpt-4o` |
-| Fast / chat | `qwen3:0.6b` | `gpt-4o-mini` |
-| Long context | `qwen3:14b` | `gemini-2.5-pro` |
-| Embedding | `mxbai-embed-large` | _(offline only)_ |
+| Fast / chat | `qwen3:0.6b` | `gpt-4o-mini`, `claude-3-5-haiku`, `gemini-2.0-flash` |
+| Coding | `qwen2.5-coder:7b` | `gpt-4o`, `claude-3-5-sonnet`, `gpt-4.1` |
+| Reasoning / math | `qwq:32b` | `gpt-4o`, `gemini-2.5-pro`, `gpt-4.1`, `o3-mini` (math: `gemini-2.5-pro`, `o3-mini`) |
+| Vision | `llava:13b` | `gpt-4o`, `gemini-2.0-flash` |
+| Long context | `llama3.3:70b` | `claude-3-5-sonnet`, `gemini-2.5-pro` |
+| Embedding | `mxbai-embed-large` | none (offline only) |
 
-The router checks model availability in real time and falls back automatically if a model is not pulled.
+### Memory and knowledge
 
-### VS Code Extension
+- Working, episodic, semantic and fact memory, plus an encrypted vault
+  (`vera/memory/`).
+- RAG knowledge base with document parsers and a chunker (`vera/knowledge/`).
+- Mood and sentiment tracking (`vera/emotional/`).
+- A scheduler with background loops: reminders, briefings, alerts and digests
+  (`vera/scheduler.py`).
 
-Install the eVera extension to get AI assistance directly in your editor:
+### Interfaces
 
-```bash
-# From release download
-code --install-extension evera-ai.vsix
-```
+- **Web UI / PWA** (`vera/static/`) with a manifest and a service worker.
+  - Three.js 3D avatar (`face.js`) with idle, thinking, speaking, happy,
+    excited, sad, error and listening states. It falls back to a 2D canvas face
+    when WebGL is unavailable.
+  - Voice output uses the browser's speech-synthesis voices, which you pick in a
+    voice selector.
+- **Server**: FastAPI with REST endpoints plus WebSockets at `/ws`, `/ws/voice`
+  and `/ws/mobile` (`vera/app.py`). Health check at `/health`.
+- **Voice loop** on the host (`--mode cli`): microphone, VAD, STT
+  (faster-whisper), brain, TTS (`vera/perception/`, `vera/action/`). Needs the
+  `voice` extra.
+- **Messaging** (`vera/messaging.py`, `vera/messaging/`):
+  - Slack, Discord and Telegram webhook handlers.
+  - WhatsApp, either through a local `whatsapp-web.js` bridge or through Twilio.
+- **VS Code extension** (`vscode-extension/`):
+  - Commands: Open Chat, Explain Selected Code, Fix Selected Code, Generate Code
+    from Comment, Review This File, Add File to Knowledge Base, Switch AI Model,
+    Switch Operating Mode, Open Dashboard.
+  - Inline completion provider.
+  - Default keys: `Ctrl/Cmd+Shift+E` opens chat. With a selection,
+    `Ctrl/Cmd+Shift+X` explains and `Ctrl/Cmd+Shift+F` fixes.
+- **Browser extension** (`extension/`): popup, side panel and text actions
+  against any eVera server.
 
-- **Inline chat** — `Ctrl+Shift+V` to open eVera chat in the sidebar
-- **Explain code** — right-click any selection → "eVera: Explain"
-- **Fix bug** — right-click → "eVera: Fix Bug"
-- **Generate code** — right-click → "eVera: Generate"
-- **Inline completion** — Copilot-style suggestions as you type
-- **Works offline** — uses your local Ollama models, no cloud required
+## Where it fits in EoS
 
-### WhatsApp Integration
+In the EmbeddedOS architecture design, eVera is an optional service in the
+services tier (agents and workflows layer). The planned role is an isolated,
+untrusted agent worker (`eos-agentd`) in agent-enabled EoS profiles only. It
+gets only the tool calls it is granted, and it is never a safety supervisor.
+This integration is a design target; this repository does not contain
+`eos-agentd` code.
 
-Two modes — no account needed for local mode:
+## Quick start
 
-```bash
-# Local (scan QR once, no API key)
-cd vera/messaging && npm install whatsapp-web.js qrcode-terminal express
-node whatsapp_bridge.js
-
-# Or Twilio (production)
-TWILIO_ACCOUNT_SID=ACxxx TWILIO_AUTH_TOKEN=xxx python main.py
-```
-
-### 54+ Specialized Agents
-eVera routes every request to the best-suited agent automatically:
-
-| Category | Agents |
-|---|---|
-| Research | Web search, academic papers, news, Wikipedia |
-| Code | Write, review, debug, execute, explain |
-| Files | Read, write, convert, summarize, extract |
-| System | Shell, process manager, service control |
-| Browser | Navigate, scrape, fill forms, screenshot |
-| Memory | Working memory, episodic memory, fact extraction |
-| LAN | Network scanner, SSH, file shares, org data |
-| Creative | Writing, brainstorming, translation, summarization |
-| Messaging | WhatsApp, Telegram, Discord, Slack |
-
-### Memory System
-- **Working memory**: current conversation context
-- **Episodic memory**: past conversations, searchable
-- **Fact memory**: extracted facts about the user and their environment, persisted across sessions
-
----
-
-## Architecture
-
-```
-eVera/
-├── main.py                  ← Entry point (server / desktop / cli modes)
-├── config.py                ← All settings (Pydantic, .env-driven)
-├── setup.sh                 ← One-command Linux/macOS installer
-├── install.sh               ← curl-pipe remote installer
-├── setup.ps1                ← One-command Windows installer
-├── INSTALL.md               ← Full installation guide
-├── vera/
-│   ├── brain/               ← Agent orchestration, memory, planning
-│   │   ├── agents/          ← 39+ specialized agents
-│   │   ├── computer_use/    ← Desktop control (mouse, keyboard, screen)
-│   │   ├── lan_agent.py     ← LAN network discovery and access
-│   │   └── orchestrator.py  ← Multi-agent routing
-│   ├── providers/
-│   │   ├── models.py        ← 100+ model definitions across 12+ providers
-│   │   └── manager.py       ← LiteLLM routing, health checks, streaming
-│   ├── operating_mode.py    ← LOCAL / LAN / WWW mode enforcement
-│   └── static/              ← Web UI (PWA)
-│       ├── index.html
-│       ├── app.js           ← Main UI logic, voice, mobile nav
-│       ├── face.js          ← Three.js 3D avatar + 2D fallback
-│       ├── style.css        ← Glassmorphism design system
-│       ├── manifest.json    ← PWA manifest
-│       └── sw.js            ← Service worker (offline cache)
-├── electron/                ← Desktop app wrapper
-│   ├── main.js              ← Electron main process
-│   └── package.json         ← electron-builder config
-├── mobile/                  ← React Native mobile app
-│   ├── android/             ← Android (Phone + Auto + Wear)
-│   └── ios/                 ← iOS
-└── .github/workflows/
-    └── build.yml            ← CI: builds all platforms on every v* tag
-```
-
----
-
-## CI / Build Pipeline
-
-Every push to a `v*` tag triggers a full build across all platforms simultaneously:
-
-| Job | Runner | Output |
-|---|---|---|
-| Pre-flight | ubuntu-latest | Lint (ruff), pytest, frontend validation |
-| Desktop — Windows | windows-latest | `Vera-Setup-*.exe` (NSIS installer) |
-| Desktop — macOS | macos-latest | `Vera-*.dmg` |
-| Desktop — Linux | ubuntu-latest | `Vera-*.AppImage`, `Vera-*.deb` |
-| Android | ubuntu-latest | `Vera-*.apk`, `Vera-Auto-*.apk`, `Vera-Wear-*.apk` |
-| iOS | macos-latest | `Vera.xcarchive.zip` (unsigned, for distribution) |
-| VS Code | ubuntu-latest | `evera-ai.vsix` |
-| GitHub Release | ubuntu-latest | Creates release, attaches all 9 artifacts |
-
-The Python backend is bundled into a self-contained binary via PyInstaller before Electron packages it. Users need no Python, Node.js, or any runtime installed.
-
-To trigger a release manually:
-
-```bash
-git tag v2.x.x
-git push origin v2.x.x
-```
-
----
-
-## Configuration
-
-All settings are in `.env` (copy from `.env.example`). No setting is required — eVera runs fully offline with zero configuration.
-
-| Variable | Default | Description |
-|---|---|---|
-| `VERA_LLM_OLLAMA_URL` | `http://localhost:11434` | Ollama server |
-| `VERA_LLM_LM_STUDIO_URL` | `http://localhost:1234` | LM Studio server |
-| `VERA_LLM_JAN_URL` | `http://localhost:1337` | Jan AI server |
-| `VERA_LLM_LLAMACPP_URL` | `http://localhost:8080` | llama.cpp server |
-| `VERA_LLM_OPENAI_API_KEY` | _(empty)_ | OpenAI (optional) |
-| `VERA_LLM_ANTHROPIC_API_KEY` | _(empty)_ | Anthropic (optional) |
-| `VERA_LLM_GEMINI_API_KEY` | _(empty)_ | Google Gemini (optional) |
-| `VERA_SERVER_PORT` | `8000` | Web server port |
-| `VERA_SERVER_API_KEY` | _(empty)_ | Auth key for LAN/WWW mode |
-
----
-
-## Development
+### Install from source (Linux / macOS)
 
 ```bash
 git clone https://github.com/embeddedos-org/eVera.git
 cd eVera
-bash setup.sh
+bash setup.sh                 # options: --minimal, --no-ollama, --build-desktop
 source .venv/bin/activate
-python main.py --mode server
+python main.py --mode server  # then open http://localhost:8000
 ```
 
-Run tests:
+`setup.sh` does the following:
+
+- Checks for Python 3.11+ and creates `.venv`.
+- Installs the Python requirements.
+- Installs system packages with `apt`/`dnf`/`pacman` (uses `sudo`) or `brew`.
+  These include tesseract, ffmpeg, portaudio and, on Linux, xdotool.
+- Installs Playwright Chromium (skipped with `--minimal`).
+- Installs Ollama and, if no models are present yet, pulls `qwen3:0.6b`
+  (skipped with `--no-ollama`).
+- Installs Node.js 20 if needed, then Electron npm dependencies.
+
+The script needs network access.
+
+A remote installer exists (`install.sh`). It clones the branch `main` by
+default, but this repository's default branch is `master`. Set `EVERA_BRANCH`
+when you use it:
 
 ```bash
-pytest tests/ -v
+curl -fsSL https://raw.githubusercontent.com/embeddedos-org/eVera/master/install.sh | EVERA_BRANCH=master bash
 ```
 
-Build desktop app locally (Linux):
+### Windows
+
+```powershell
+git clone https://github.com/embeddedos-org/eVera.git
+cd eVera
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
+```
+
+### Docker
 
 ```bash
-bash setup.sh --build-desktop
-# Output: electron/dist/Vera-*.AppImage
+make build   # docker compose build
+make up      # starts eVera and the services in docker-compose.yml
+make health  # checks /health and Ollama
 ```
 
----
+### Run modes
+
+`python main.py --mode <mode>` (default: `text`):
+
+| Mode | What runs |
+|---|---|
+| `text` | Text in/out in the terminal (no mic/speaker) |
+| `cli` | Voice loop: mic → VAD → STT → brain → TTS |
+| `server` | FastAPI server with REST, WebSocket and web UI |
+| `both` | Voice loop and server together |
+| `all` | Voice, server and CLI text together |
+
+### Offline models
+
+```bash
+ollama pull qwen3:0.6b        # smallest; the default pulled by setup.sh
+ollama pull qwen3:8b          # general use
+ollama pull qwen2.5-coder:7b  # coding
+```
+
+eVera also talks to LM Studio (port 1234), Jan (port 1337) and llama.cpp
+`llama-server` (port 8080) on their default ports.
+
+### Tests
+
+```bash
+pip install -e ".[dev]"
+pytest tests/unit/ -v         # what CI runs first
+pytest tests/functional/ -v
+ruff check .
+```
+
+`tests/` contains unit, functional, performance and simulation tests, about 435
+test functions in 46 files (counted from source; this is not a pass count).
+Extra checks: `python audit.py` (project inventory) and `python verify.py`.
+
+## Configuration
+
+Settings are Pydantic models in [`config.py`](config.py), read from environment
+variables. `config.py` also points pydantic-settings at `.env` (copy
+[`.env.example`](.env.example)). `VERA_OPERATING_MODE` is read directly from the
+process environment by `vera/operating_mode.py`, so set it as a real environment
+variable. Common variables:
+
+| Variable | Default | Description |
+|---|---|---|
+| `VERA_OPERATING_MODE` | `local` | `local`, `lan` or `www` |
+| `VERA_LLM_OLLAMA_URL` | `http://localhost:11434` | Ollama server |
+| `VERA_LLM_LM_STUDIO_URL` | `http://localhost:1234` | LM Studio server |
+| `VERA_LLM_JAN_URL` | `http://localhost:1337` | Jan server |
+| `VERA_LLM_LLAMACPP_URL` | `http://localhost:8080` | llama.cpp server |
+| `VERA_LLM_OPENAI_API_KEY` | empty | OpenAI (optional) |
+| `VERA_LLM_ANTHROPIC_API_KEY` | empty | Anthropic (optional) |
+| `VERA_LLM_GEMINI_API_KEY` | empty | Google Gemini (optional) |
+| `VERA_SERVER_HOST` | `0.0.0.0` | Bind address. Use `127.0.0.1` for local-only use. |
+| `VERA_SERVER_PORT` | `8000` | Web server port |
+| `VERA_SERVER_API_KEY` | empty | API key for requests. Set it before any LAN/WWW exposure. |
+
+## CI
+
+[`.github/workflows/evera.yml`](.github/workflows/evera.yml) runs on pushes to
+`master`/`develop`, on pull requests to `master`, nightly, on manual dispatch,
+and on `v*` tags:
+
+- **Every run**:
+  - ruff and mypy, both non-blocking.
+  - `pytest tests/unit/` and `pytest tests/functional/` on Python 3.11/3.12 ×
+    Ubuntu/macOS/Windows.
+- **`v*` tags only**, build jobs for:
+  - Windows NSIS installer, macOS DMG, Linux AppImage/deb (PyInstaller backend +
+    Electron).
+  - Android APKs (phone, Auto, Wear).
+  - Unsigned iOS archive (a placeholder is uploaded if the archive build fails).
+  - The VS Code `.vsix`.
+  - A GitHub Release job that attaches the build outputs.
+
+## Repository layout
+
+```
+main.py, config.py     Entry point and settings
+vera/                  Backend: app.py (FastAPI), brain/ (agents, router, crew,
+                       workflow, plugins), providers/, memory/, knowledge/,
+                       safety/, perception/ (voice in), action/ (TTS),
+                       messaging/, monitoring/, static/ (web UI)
+plugins/               Drop-in agent plugins
+electron/              Desktop wrapper (electron-builder)
+vscode-extension/      VS Code extension (TypeScript)
+extension/             Browser extension (Manifest V3)
+mobile/                React Native app + Android Auto / Wear OS / CarPlay pieces
+tests/                 unit, functional, performance, simulation
+docs/                  Documentation, wiki snapshot, book
+deploy/, Dockerfile, docker-compose*.yml, Makefile   Container deployment
+setup.sh, install.sh, scripts/setup.ps1              Installers
+```
+
+## Documentation
+
+- [INSTALL.md](INSTALL.md) for full installation steps and
+  [SETUP_GUIDE.md](SETUP_GUIDE.md) for setup.
+- [DEPLOYMENT.md](DEPLOYMENT.md) and [DISTRIBUTION.md](DISTRIBUTION.md) for
+  deployment and packaging.
+- [docs/getting_started.md](docs/getting_started.md),
+  [docs/architecture.md](docs/architecture.md),
+  [docs/agents.md](docs/agents.md),
+  [docs/configuration.md](docs/configuration.md),
+  [docs/api_reference.md](docs/api_reference.md),
+  [docs/mobile_protocol.md](docs/mobile_protocol.md),
+  [docs/faq.md](docs/faq.md).
+- [docs/security.md](docs/security.md) and [SECURITY.md](SECURITY.md) for
+  security notes and how to report vulnerabilities.
+- [CHANGELOG.md](CHANGELOG.md) for release history.
+- [mobile/README.md](mobile/README.md) and
+  [vscode-extension/README.md](vscode-extension/README.md) for client-specific
+  notes.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), [AGENTS.md](AGENTS.md) and
+[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+
+- Pull requests must link an issue in this repository with a closing keyword
+  (for example `Fixes #123`).
+- Tests must mock LLMs, messaging, trading, browsers and OS-control boundaries.
+
+Report security issues privately as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
-MIT License. See [LICENSE](LICENSE).
+MIT License. Copyright (c) 2024-2026 EmbeddedOS (EoS) Research Foundation. See
+[LICENSE](LICENSE) and [NOTICE](NOTICE).
 
 ---
 
-*eVera is built by [embeddedOS](https://github.com/embeddedos-org) — open, local-first, and fully under your control.*
+*eVera is built by [embeddedOS](https://github.com/embeddedos-org) — open, local-first, and under your control.*
