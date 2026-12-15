@@ -1,2 +1,3 @@
 # Default code owners
 * @embeddedos-org/maintainers
+/.github/workflows/  @srpatcha
