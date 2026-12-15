@@ -1,6 +1,6 @@
 # eVera
 
-[![Build](https://img.shields.io/github/actions/workflow/status/embeddedos-org/eVera/evera.yml?branch=master&style=for-the-badge&label=CI)](https://github.com/embeddedos-org/eVera/actions)
+[![Build](https://img.shields.io/github/actions/workflow/status/embeddedos-org/eVera/ci.yml?branch=master&style=for-the-badge&label=CI)](https://github.com/embeddedos-org/eVera/actions)
 [![License](https://img.shields.io/badge/license-MIT-green?style=for-the-badge)](LICENSE)
 
 eVera is a local-first, multi-agent personal AI assistant. A Python/FastAPI
@@ -21,7 +21,7 @@ and mobile clients connect to the same backend.
   current code. The CI workflow has jobs to build installers on `v*` tags (see
   [CI](#ci)), but you should install from source for now.
 - The Python test suite runs in CI on Python 3.11 and 3.12 on Ubuntu, macOS and
-  Windows ([`.github/workflows/evera.yml`](.github/workflows/evera.yml)).
+  Windows ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 - The backend can take real actions on your computer and network (shell,
   mouse/keyboard, files, SSH). Use it on a machine you control. Before you expose
   the server beyond `localhost`, set an API key (`VERA_SERVER_API_KEY`) and review
@@ -247,9 +247,13 @@ variable. Common variables:
 
 ## CI
 
-[`.github/workflows/evera.yml`](.github/workflows/evera.yml) runs on pushes to
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on pushes to
 `master`/`develop`, on pull requests to `master`, nightly, on manual dispatch,
-and on `v*` tags:
+and on `v*` tags. On a pull request its jobs wait for an approving review; until
+then only the workflow guard (which rejects any workflow file outside the org
+allowlist, `governance/workflows.json` in embeddedos-org/.github) and
+[`.github/workflows/pr-policy.yml`](.github/workflows/pr-policy.yml) (the
+linked-issue policy) run.
 
 - **Every run**:
   - ruff and mypy, both non-blocking.
