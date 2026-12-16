@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import json
 import logging
 import os
 import time
@@ -33,14 +32,43 @@ TELEGRAM_BOT_TOKEN = os.getenv("VERA_TELEGRAM_BOT_TOKEN", "")
 # ============================================================
 
 
-async def handle_slack_event(body: dict, headers: dict, brain: Any) -> dict:
-    """Handle incoming Slack events (messages, slash commands)."""
+async def handle_slack_event(body: dict, headers: dict, brain: Any, *, raw_body: bytes = b"") -> dict:
+    """Handle incoming Slack events (messages, slash commands).
+
+    Args:
+        body: The parsed Slack payload.
+        headers: The request headers, including ``x-slack-request-timestamp``
+            and ``x-slack-signature``.
+        brain: The brain instance used to process message text.
+        raw_body: The original HTTP request bytes, exactly as received.
+            Slack computes its HMAC over these bytes, so callers MUST pass
+            them whenever ``VERA_SLACK_SIGNING_SECRET`` is set; a payload
+            re-serialised from ``body`` will not reproduce the signed base
+            string and every genuine event would be rejected. The default
+            ``b""`` fails closed rather than accepting unverified input.
+
+    Returns:
+        ``{"challenge": ...}`` for a URL-verification handshake,
+        ``{"error": "Invalid signature"}`` if verification fails, otherwise
+        ``{"status": "ok"}`` (with a ``response`` key when the brain replied).
+
+    Example:
+        >>> raw = b'{"type":"event_callback","event":{"type":"reaction_added"}}'
+        >>> headers = {
+        ...     "x-slack-request-timestamp": ts,
+        ...     "x-slack-signature": slack_sig,
+        ... }
+        >>> await handle_slack_event(
+        ...     json.loads(raw), headers, brain, raw_body=raw
+        ... )
+        {'status': 'ok'}
+    """
     # URL verification challenge
     if body.get("type") == "url_verification":
         return {"challenge": body["challenge"]}
 
     # Verify request signature
-    if SLACK_SIGNING_SECRET and not _verify_slack_signature(body, headers):
+    if SLACK_SIGNING_SECRET and not _verify_slack_signature(raw_body, headers):
         return {"error": "Invalid signature"}
 
     event = body.get("event", {})
@@ -77,20 +105,24 @@ async def _send_slack_message(channel: str, text: str) -> None:
         logger.warning("Slack send failed: %s", e)
 
 
-def _verify_slack_signature(body: dict, headers: dict) -> bool:
-    """Verify Slack request signature."""
+def _verify_slack_signature(raw_body: bytes, headers: dict) -> bool:
+    """Verify Slack request signature.
+
+    Slack computes its HMAC over the raw HTTP body bytes, so the
+    base string must use those bytes, not a re-serialised dict.
+    """
     timestamp = headers.get("x-slack-request-timestamp", "")
     signature = headers.get("x-slack-signature", "")
 
     if abs(time.time() - int(timestamp or 0)) > 300:
         return False
 
-    sig_basestring = f"v0:{timestamp}:{json.dumps(body)}"
+    sig_basestring = f"v0:{timestamp}:".encode() + raw_body
     my_sig = (
         "v0="
         + hmac.new(
             SLACK_SIGNING_SECRET.encode(),
-            sig_basestring.encode(),
+            sig_basestring,
             hashlib.sha256,
         ).hexdigest()
     )
