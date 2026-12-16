@@ -307,11 +307,17 @@ def create_app(brain: VeraBrain | None = None) -> FastAPI:
     @app.post("/webhook/slack")
     async def slack_webhook(request: Request):
         """Slack Events API webhook."""
-        body = await request.json()
+        # Slack signs the raw request bytes. Capture them before parsing and
+        # hand them to the verifier: a dict re-serialised with json.dumps does
+        # not reproduce the bytes Slack signed, so the HMAC never matches.
+        raw_body = await request.body()
+        body = json.loads(raw_body)
         headers = dict(request.headers)
         from vera.messaging import handle_slack_event
 
-        return await handle_slack_event(body, headers, brain_instance)
+        return await handle_slack_event(
+            body, headers, brain_instance, raw_body=raw_body
+        )
 
     @app.post("/webhook/discord")
     async def discord_webhook(request: Request):
