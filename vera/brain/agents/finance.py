@@ -205,7 +205,7 @@ class SpendingAnalysisTool(Tool):
 
         by_category: dict[str, float] = {}
         for t in recent:
-            cat = t.get("category", "Other")
+            cat = t.get("category", "other").lower()
             by_category[cat] = by_category.get(cat, 0) + abs(t.get("amount", 0))
 
         total = sum(by_category.values())
@@ -249,7 +249,7 @@ class SetBudgetTool(Tool):
         )
 
     async def execute(self, **kwargs: Any) -> dict[str, Any]:
-        category = kwargs.get("category", "")
+        category = kwargs.get("category", "").lower()
         amount = float(kwargs.get("amount", 0))
 
         if not category or amount <= 0:
