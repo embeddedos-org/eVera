@@ -29,6 +29,18 @@ logger = logging.getLogger(__name__)
 
 litellm.set_verbose = False
 
+# STRATEGIST and ARCHITECT are aliases for SPECIALIST (see ModelTier) and have
+# no models registered under their own names.
+_TIER_ALIASES = {
+    ModelTier.STRATEGIST: ModelTier.SPECIALIST,
+    ModelTier.ARCHITECT: ModelTier.SPECIALIST,
+}
+
+# Order to escalate through when a tier has no models.  ModelTier is a str
+# Enum, so comparing tiers with ">" orders them alphabetically, not by
+# capability ("strategist" > "specialist" only sends requests to "vision").
+_ESCALATION_ORDER = [ModelTier.FAST, ModelTier.EXECUTOR, ModelTier.SPECIALIST, ModelTier.REASONING]
+
 
 @dataclass
 class TokenUsage:
@@ -256,15 +268,7 @@ class ProviderManager:
             )
             return await self._call_model(messages, raw_config, max_tokens, temperature, tools)
 
-        models = self._get_available_models_for_tier(tier)
-        if not models:
-            for fallback_tier in ModelTier:
-                if fallback_tier > tier:
-                    models = self._get_available_models_for_tier(fallback_tier)
-                    if models:
-                        logger.warning("No models for tier %s, escalating to %s", tier, fallback_tier)
-                        break
-
+        models = self._models_for_tier_with_fallback(tier)
         if not models:
             raise RuntimeError(f"No models available for tier {tier} or higher")
 
@@ -297,6 +301,19 @@ class ProviderManager:
                 if model.id == model_name:
                     return model
         return None
+
+    def _models_for_tier_with_fallback(self, tier: ModelTier) -> list[ModelConfig]:
+        """Models for a tier (aliases resolved), escalating to the next more capable tier if it has none."""
+        tier = _TIER_ALIASES.get(tier, tier)
+        models = self._get_available_models_for_tier(tier)
+        if models or tier not in _ESCALATION_ORDER:
+            return models
+        for fallback_tier in _ESCALATION_ORDER[_ESCALATION_ORDER.index(tier) + 1 :]:
+            models = self._get_available_models_for_tier(fallback_tier)
+            if models:
+                logger.warning("No models for tier %s, escalating to %s", tier, fallback_tier)
+                return models
+        return []
 
     def _get_available_models_for_tier(self, tier: ModelTier) -> list[ModelConfig]:
         """Get models for a tier, filtered to configured providers and current operating mode."""
@@ -433,14 +450,7 @@ class ProviderManager:
                     yield chunk
                 return
 
-        models = self._get_available_models_for_tier(tier)
-        if not models:
-            for fallback_tier in ModelTier:
-                if fallback_tier > tier:
-                    models = self._get_available_models_for_tier(fallback_tier)
-                    if models:
-                        break
-
+        models = self._models_for_tier_with_fallback(tier)
         if not models:
             raise RuntimeError(f"No models available for tier {tier} or higher")
 
