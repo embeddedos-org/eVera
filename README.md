@@ -118,7 +118,11 @@ authentication and rate-limit settings (`vera/network_zones.py`, `config.py`).
   `voice` extra.
 - **Messaging** (`vera/messaging.py`, `vera/messaging/`):
   - Slack, Discord and Telegram webhook handlers.
-  - WhatsApp, either through a local `whatsapp-web.js` bridge or through Twilio.
+  - WhatsApp through a local `whatsapp-web.js` bridge
+    (`vera/messaging/whatsapp_bridge.js`), which forwards messages to
+    `POST /webhook/whatsapp`. Nothing is answered until
+    `VERA_WHATSAPP_BRIDGE_SECRET` (same value for the bridge and the server) and
+    `VERA_WHATSAPP_ALLOWED_SENDERS` are set; see `.env.example`.
 - **VS Code extension** (`vscode-extension/`):
   - Commands: Open Chat, Explain Selected Code, Fix Selected Code, Generate Code
     from Comment, Review This File, Add File to Knowledge Base, Switch AI Model,
