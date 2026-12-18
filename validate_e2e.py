@@ -111,7 +111,7 @@ key_files = [
     "vera/providers/models.py",
     "vera/events/bus.py",
     "vera/scheduler.py",
-    "vera/messaging.py",
+    "vera/messaging/__init__.py",
     "vera/rbac.py",
     "plugins/live_trading.py",
 ]

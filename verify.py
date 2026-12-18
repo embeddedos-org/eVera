@@ -360,7 +360,7 @@ def main():
         "vera/core.py",
         "vera/scheduler.py",
         "vera/rbac.py",
-        "vera/messaging.py",
+        "vera/messaging/__init__.py",
         "vera/brain/graph.py",
         "vera/brain/router.py",
         "vera/brain/crew.py",
