@@ -190,7 +190,9 @@ class WebScraper:
         import io
 
         output = io.StringIO()
-        headers = list(items[0].keys())
+        # Extracted items need not share keys; DictWriter raises on any key
+        # missing from fieldnames, so take every item's keys in first-seen order.
+        headers = list(dict.fromkeys(key for item in items for key in item))
         writer = csv.DictWriter(output, fieldnames=headers)
         writer.writeheader()
         writer.writerows(items)
