@@ -322,6 +322,26 @@ def iso(dt: datetime) -> str:
     return dt.isoformat()
 
 
+@pytest.fixture
+def midday(monkeypatch: pytest.MonkeyPatch) -> datetime:
+    """Pin the scheduler's clock to a fixed midday and return it.
+
+    The calendar checker compares an event's "date" with today's date and
+    its "time" as HH:MM. An event built as "ten minutes from the real now"
+    wraps past midnight between 23:50 and 23:59 and lands in the past, so
+    a test on the real clock fails in those ten minutes of every day.
+    """
+    fixed = datetime(2026, 6, 15, 12, 0, 0)
+
+    class FixedDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return fixed
+
+    monkeypatch.setattr(scheduler_module, "datetime", FixedDatetime)
+    return fixed
+
+
 class TestCheckReminders:
     async def test_missing_file_is_silent(self, data_dir, recorder):
         record, received = recorder
@@ -382,10 +402,10 @@ class TestCheckUpcomingEvents:
         await scheduler._check_upcoming_events()
         assert received == []
 
-    async def test_event_within_15_minutes_fires_and_marks_notified(self, data_dir, recorder):
+    async def test_event_within_15_minutes_fires_and_marks_notified(self, data_dir, recorder, midday):
         record, received = recorder
         path = data_dir / "calendar.json"
-        now = datetime.now()
+        now = midday
         soon = {
             "title": "standup",
             "date": now.strftime("%Y-%m-%d"),
