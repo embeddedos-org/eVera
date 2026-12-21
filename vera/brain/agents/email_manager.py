@@ -15,6 +15,8 @@ import logging
 import os
 import re
 import smtplib
+from email.errors import HeaderParseError
+from email.header import decode_header, make_header
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from typing import Any
@@ -39,6 +41,24 @@ def _get_imap_connection():
         return conn, None
     except Exception as e:
         return None, f"IMAP connection failed: {e}"
+
+
+def _header_text(value: str | None) -> str:
+    """Return a header as one line of text, decoding RFC 2047 encoded words.
+
+    Mail clients send a non-ASCII subject or recipient name as encoded words
+    such as ``=?UTF-8?B?Q2Fmw6k=?=``; ``message_from_bytes`` leaves them as they
+    are. A header that cannot be decoded (an unknown charset) is kept as it is.
+    A line break, from header folding or inside an encoded word, becomes one
+    space, so the text stays on one line and can be reused in a reply header.
+    """
+    if not value:
+        return ""
+    try:
+        text = str(make_header(decode_header(value)))
+    except (LookupError, ValueError, HeaderParseError):
+        text = value
+    return re.sub(r"[ \t]*[\r\n]+[ \t]*", " ", text)
 
 
 def _parse_email(raw_msg: bytes) -> dict[str, Any]:
@@ -66,8 +86,8 @@ def _parse_email(raw_msg: bytes) -> dict[str, Any]:
     return {
         "from": from_email,
         "from_name": from_name,
-        "to": msg.get("To", ""),
-        "subject": msg.get("Subject", "(no subject)"),
+        "to": _header_text(msg.get("To", "")),
+        "subject": _header_text(msg["Subject"]) if msg["Subject"] is not None else "(no subject)",
         "date": msg.get("Date", ""),
         "body": body[:2000],
         "message_id": msg.get("Message-ID", ""),
