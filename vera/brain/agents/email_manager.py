@@ -59,7 +59,7 @@ def _parse_email(raw_msg: bytes) -> dict[str, Any]:
 
     from_header = msg.get("From", "")
     # Extract name and email
-    match = re.match(r'"?([^"<]*)"?\s*<?([^>]*)>?', from_header)
+    match = re.match(r'"?([^"<]*)"?\s*<([^>]*)>?', from_header)
     from_name = match.group(1).strip() if match else ""
     from_email = match.group(2).strip() if match else from_header
 
