@@ -32,6 +32,9 @@ class ScreenCaptureTool(Tool):
         screenshot_path = Path(tempfile.gettempdir()) / "vera_screen.png"
 
         try:
+            # The path is reused, so a leftover file would hide a failed capture below.
+            screenshot_path.unlink(missing_ok=True)
+
             if SYSTEM == "Windows":
                 # Use PowerShell to capture screen
                 ps_script = f"""
