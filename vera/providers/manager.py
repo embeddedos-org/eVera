@@ -65,6 +65,9 @@ class CompletionResult:
 class ProviderManager:
     """Manages LLM providers with tiered routing and fallback."""
 
+    # Shared by all instances: agents create their own manager for each run
+    _usage: dict[ModelTier, TokenUsage] = {tier: TokenUsage() for tier in ModelTier}
+
     def __init__(self) -> None:
         # Build tier → list[ModelConfig] from the full model registry
         self._models: dict[ModelTier, list[ModelConfig]] = {tier: [] for tier in ModelTier}
@@ -72,7 +75,6 @@ class ProviderManager:
             self._models.setdefault(m.tier, []).append(m)
         # Keep DEFAULT_MODELS for quick default-model lookups
         self._default_models: dict[ModelTier, str] = dict(DEFAULT_MODELS)
-        self._usage: dict[ModelTier, TokenUsage] = {tier: TokenUsage() for tier in ModelTier}
         self._provider_health: dict[str, bool] = {}
         self._configure_providers()
 
