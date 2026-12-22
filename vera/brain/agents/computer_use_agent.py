@@ -620,11 +620,14 @@ class PowerControlTool(Tool):
         )
 
     async def execute(self, **kw: Any) -> dict[str, Any]:
+        import math
         import platform
         import subprocess
         _os = platform.system()
         action = kw.get("action", "status")
         delay = int(kw.get("delay_seconds", 0))
+        # POSIX shutdown counts in minutes; round up so it never happens early.
+        when = f"+{math.ceil(delay / 60)}" if delay > 0 else "now"
         try:
             if action == "status":
                 try:
@@ -638,20 +641,22 @@ class PowerControlTool(Tool):
                     }
                 except ImportError:
                     return {"status": "success", "platform": _os}
+            if delay > 0 and action not in ("shutdown", "restart"):
+                return {"status": "error", "message": f"Action '{action}' can't be delayed"}
             if _os == "Linux":
                 cmds = {
                     "sleep": ["systemctl", "suspend"],
                     "hibernate": ["systemctl", "hibernate"],
-                    "shutdown": ["shutdown", "-h", "now"],
-                    "restart": ["shutdown", "-r", "now"],
+                    "shutdown": ["shutdown", "-h", when],
+                    "restart": ["shutdown", "-r", when],
                     "lock": ["loginctl", "lock-session"],
                     "cancel_shutdown": ["shutdown", "-c"],
                 }
             elif _os == "Darwin":
                 cmds = {
                     "sleep": ["pmset", "sleepnow"],
-                    "shutdown": ["shutdown", "-h", "now"],
-                    "restart": ["shutdown", "-r", "now"],
+                    "shutdown": ["shutdown", "-h", when],
+                    "restart": ["shutdown", "-r", when],
                     "lock": ["osascript", "-e", 'tell application "System Events" to keystroke "q" using {command down, control down}'],
                 }
             elif _os == "Windows":
@@ -667,8 +672,11 @@ class PowerControlTool(Tool):
                 return {"status": "error", "message": f"Unsupported OS: {_os}"}
             if action not in cmds:
                 return {"status": "error", "message": f"Action '{action}' not supported on {_os}"}
-            r = subprocess.run(cmds[action], capture_output=True, text=True)
-            return {"status": "success" if r.returncode == 0 else "error", "action": action, "message": r.stderr}
+            # A scheduled shutdown may wait in a background process that holds our pipes
+            # open, and reading them would block until the machine goes down.
+            output = subprocess.DEVNULL if delay > 0 else subprocess.PIPE
+            r = subprocess.run(cmds[action], stdout=output, stderr=output, text=True)
+            return {"status": "success" if r.returncode == 0 else "error", "action": action, "message": r.stderr or ""}
         except Exception as e:
             return {"status": "error", "message": str(e)}
 
