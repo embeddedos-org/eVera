@@ -6,6 +6,7 @@ import json
 import logging
 import shutil
 import sqlite3
+from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -150,10 +151,19 @@ class BackupTool(Tool):
         a = kw.get("action", "backup")
         if a == "backup":
             bp = bd / f"backup_{datetime.now().strftime('%Y%m%d_%H%M%S')}.db"
-            shutil.copy2(db, bp)
+            # Copying the file would miss commits still in the write-ahead log (<db>-wal).
+            # mode=rw: fail on a missing database instead of creating an empty one.
+            with (
+                closing(sqlite3.connect(f"{Path(db).resolve().as_uri()}?mode=rw", uri=True)) as src,
+                closing(sqlite3.connect(bp)) as dst,
+            ):
+                src.backup(dst)
             return {"status": "success", "backup": str(bp)}
         elif a == "restore":
             shutil.copy2(kw.get("backup_path", ""), db)
+            # A log left by the replaced database would be applied to the restored one.
+            for suffix in ("-wal", "-shm"):
+                Path(f"{db}{suffix}").unlink(missing_ok=True)
             return {"status": "success", "restored": db}
         return {
             "status": "success",
