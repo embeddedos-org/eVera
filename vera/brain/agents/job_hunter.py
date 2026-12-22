@@ -429,7 +429,7 @@ class FillApplicationTool(Tool):
                     placeholder: (el.placeholder || '').toLowerCase(),
                     label: (el.ariaLabel || '').toLowerCase(),
                     id: (el.id || '').toLowerCase(),
-                    selector: el.name ? 'input[name=\"' + el.name + '\"]'
+                    selector: el.name ? el.tagName.toLowerCase() + '[name=\"' + el.name + '\"]'
                         : el.id ? '#' + el.id
                         : null,
                     visible: el.offsetParent !== null,
