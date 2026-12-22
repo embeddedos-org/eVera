@@ -218,6 +218,9 @@ class SchedulePostTool(Tool):
 
         import re
 
+        tomorrow = re.fullmatch(
+            r"tomorrow(?:\s+(?:at\s+)?(\d{1,2})(?::([0-5]\d))?\s*(am|pm)?)?", schedule_at.strip().lower()
+        )
         if schedule_at == "now":
             post_time = datetime.now()
         elif schedule_at.startswith("in "):
@@ -228,6 +231,15 @@ class SchedulePostTool(Tool):
                 post_time = datetime.now() + delta.get(unit, timedelta(hours=1))
             else:
                 post_time = datetime.now() + timedelta(hours=1)
+        elif tomorrow:
+            post_time = datetime.now() + timedelta(days=1)
+            if tomorrow.group(1):
+                hour, minute, half = int(tomorrow.group(1)), int(tomorrow.group(2) or 0), tomorrow.group(3)
+                if hour > 23 or (half and not 1 <= hour <= 12):
+                    return {"status": "error", "message": f"Not a valid time: '{schedule_at}'"}
+                if half:
+                    hour = hour % 12 + (12 if half == "pm" else 0)
+                post_time = post_time.replace(hour=hour, minute=minute, second=0, microsecond=0)
         else:
             try:
                 post_time = datetime.fromisoformat(schedule_at)
