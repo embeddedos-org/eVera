@@ -139,7 +139,14 @@ class CreateReminderTool(Tool):
             return {"status": "error", "message": "No reminder text provided"}
 
         # Parse relative time
-        trigger_at = self._parse_when(when_str)
+        try:
+            trigger_at = self._parse_when(when_str)
+        except ValueError:
+            return {
+                "status": "error",
+                "message": f"Could not understand the time '{when_str}'. "
+                "Use 'in 5m', 'in 1h 30m', 'in 2 days', 'at 14:00', or an ISO datetime",
+            }
 
         reminder = {
             "id": datetime.now().strftime("%Y%m%d%H%M%S"),
@@ -156,22 +163,19 @@ class CreateReminderTool(Tool):
         return {"status": "success", "reminder": reminder, "triggers_in": str(trigger_at - datetime.now())}
 
     def _parse_when(self, when_str: str) -> datetime:
-        """Parse relative or absolute time."""
+        """Parse relative or absolute time. Raises ValueError if it is neither."""
         import re
 
         lower = when_str.lower().strip()
 
-        # "in Xm" / "in Xh" / "in X minutes" / "in X hours"
-        match = re.match(r"in\s+(\d+)\s*(m|min|minute|minutes|h|hr|hour|hours|s|sec|seconds?)", lower)
-        if match:
-            amount = int(match.group(1))
-            unit = match.group(2)[0]
-            if unit == "h":
-                return datetime.now() + timedelta(hours=amount)
-            elif unit == "m":
-                return datetime.now() + timedelta(minutes=amount)
-            elif unit == "s":
-                return datetime.now() + timedelta(seconds=amount)
+        # "in Xm" / "in X hours" / "in 1h 30m" / "in 2 days". The whole phrase
+        # must match, or "in 5 months" would be read as "in 5 m".
+        part = r"(\d+)\s*(weeks?|w|days?|d|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)"
+        relative = re.sub(r"^in\s+an?\s+", "in 1 ", lower)
+        if re.fullmatch(rf"in\s+{part}(?:(?:\s*,\s*|\s+and\s+|\s*){part})*", relative):
+            unit_seconds = {"w": 604800, "d": 86400, "h": 3600, "m": 60, "s": 1}
+            seconds = sum(int(amount) * unit_seconds[unit[0]] for amount, unit in re.findall(part, relative))
+            return datetime.now() + timedelta(seconds=seconds)
 
         # "at HH:MM"
         match = re.match(r"at\s+(\d{1,2}):(\d{2})", lower)
@@ -182,11 +186,8 @@ class CreateReminderTool(Tool):
                 target += timedelta(days=1)
             return target
 
-        # ISO format
-        try:
-            parsed = datetime.fromisoformat(when_str)
-        except ValueError:
-            return datetime.now() + timedelta(hours=1)
+        # ISO format; raises ValueError for anything else
+        parsed = datetime.fromisoformat(when_str)
         # Reminders are stored and compared as naive local time, so turn
         # "...Z" or "+05:30" into the same instant in local time.
         if parsed.tzinfo is not None:
