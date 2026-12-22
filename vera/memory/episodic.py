@@ -125,13 +125,17 @@ class EpisodicMemory:
         path = path or self._index_path
         if not path:
             return
+        if self._index is None:
+            # The saved events are only read once the index is created. Without
+            # it, writing here would replace them with this session's list.
+            logger.debug("Episodic memory was not loaded; keeping the files in %s", path)
+            return
 
         path.mkdir(parents=True, exist_ok=True)
 
-        if self._index is not None:
-            import faiss
+        import faiss
 
-            faiss.write_index(self._index, str(path / "index.faiss"))
+        faiss.write_index(self._index, str(path / "index.faiss"))
 
         events_data = [asdict(e) for e in self._events]
         with open(path / "events.json", "w") as f:
