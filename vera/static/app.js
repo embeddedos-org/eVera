@@ -870,14 +870,19 @@
 
             // ScriptProcessor fallback (AudioWorklet preferred in production)
             const processor = audioContext.createScriptProcessor(512, 1, 1);
+            // The server's VAD accepts only 30 ms frames: 480 samples at 16 kHz.
+            // ScriptProcessor sizes are powers of two, so regroup the samples.
+            const FRAME_SAMPLES = 480;
+            let samples = [];
             processor.onaudioprocess = (e) => {
                 if (voiceWs && voiceWs.readyState === WebSocket.OPEN) {
                     const float32 = e.inputBuffer.getChannelData(0);
-                    const pcm16 = new Int16Array(float32.length);
                     for (let i = 0; i < float32.length; i++) {
-                        pcm16[i] = Math.max(-32768, Math.min(32767, Math.round(float32[i] * 32767)));
+                        samples.push(Math.max(-32768, Math.min(32767, Math.round(float32[i] * 32767))));
                     }
-                    voiceWs.send(pcm16.buffer);
+                    while (samples.length >= FRAME_SAMPLES) {
+                        voiceWs.send(new Int16Array(samples.splice(0, FRAME_SAMPLES)).buffer);
+                    }
                 }
             };
             source.connect(processor);
