@@ -250,7 +250,14 @@ def build_graph(
             state["agent_response"] = f"Today is {today}{name_suffix} 📅"
             state["mood"] = "happy"
         elif intent == "set_timer":
-            state["agent_response"] = template.format(duration="the requested time")
+            # The Tier 0 pattern guarantees "<number> <unit>" is present.
+            from vera.brain.agents.life_manager import CreateReminderTool
+
+            amount, unit = re.search(r"(\d+)\s*(min|sec|hour)", state.get("transcript", ""), re.IGNORECASE).groups()
+            unit = {"min": "minute", "sec": "second", "hour": "hour"}[unit.lower()]
+            duration = f"{amount} {unit}{'' if int(amount) == 1 else 's'}"
+            await CreateReminderTool().execute(text=f"your {duration} timer is up", when=f"in {duration}")
+            state["agent_response"] = template.format(duration=duration)
             state["mood"] = "happy"
         else:
             state["agent_response"] = template
