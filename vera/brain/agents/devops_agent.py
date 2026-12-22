@@ -15,6 +15,15 @@ from vera.providers.models import ModelTier
 logger = logging.getLogger(__name__)
 
 
+def _run(cmd: list[str]) -> subprocess.CompletedProcess[str]:
+    """Run a command, raising RuntimeError with its error output if it fails."""
+    r = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0:
+        detail = (r.stderr or r.stdout).strip()[:1000]
+        raise RuntimeError(detail or f"{cmd[0]} exited with code {r.returncode}")
+    return r
+
+
 class DockerTool(Tool):
     """Manage Docker containers/images."""
 
@@ -34,11 +43,7 @@ class DockerTool(Tool):
         a = kw.get("action", "ps")
         try:
             if a == "ps":
-                r = subprocess.run(
-                    ["docker", "ps", "--format", "{{.ID}}\t{{.Names}}\t{{.Status}}\t{{.Image}}"],
-                    capture_output=True,
-                    text=True,
-                )
+                r = _run(["docker", "ps", "--format", "{{.ID}}\t{{.Names}}\t{{.Status}}\t{{.Image}}"])
                 return {
                     "status": "success",
                     "containers": [
@@ -48,36 +53,28 @@ class DockerTool(Tool):
                     ],
                 }
             elif a == "images":
-                r = subprocess.run(
-                    ["docker", "images", "--format", "{{.Repository}}:{{.Tag}}\t{{.Size}}"],
-                    capture_output=True,
-                    text=True,
-                )
+                r = _run(["docker", "images", "--format", "{{.Repository}}:{{.Tag}}\t{{.Size}}"])
                 return {
                     "status": "success",
                     "images": [dict(zip(["name", "size"], line.split("\t"))) for line in r.stdout.strip().split("\n") if line],
                 }
             elif a == "run":
-                r = subprocess.run(
-                    ["docker", "run", "-d", "--name", kw.get("container", "vera_c"), kw.get("image", "")],
-                    capture_output=True,
-                    text=True,
-                )
+                r = _run(["docker", "run", "-d", "--name", kw.get("container", "vera_c"), kw.get("image", "")])
                 return {"status": "success", "id": r.stdout.strip()[:12]}
             elif a == "stop":
-                subprocess.run(["docker", "stop", kw["container"]], capture_output=True)
+                _run(["docker", "stop", kw["container"]])
                 return {"status": "success", "stopped": kw["container"]}
             elif a == "rm":
-                subprocess.run(["docker", "rm", "-f", kw["container"]], capture_output=True)
+                _run(["docker", "rm", "-f", kw["container"]])
                 return {"status": "success", "removed": kw["container"]}
             elif a == "logs":
-                r = subprocess.run(["docker", "logs", "--tail", "50", kw["container"]], capture_output=True, text=True)
+                r = _run(["docker", "logs", "--tail", "50", kw["container"]])
                 return {"status": "success", "logs": r.stdout[-3000:]}
             elif a == "pull":
-                subprocess.run(["docker", "pull", kw["image"]], capture_output=True)
+                _run(["docker", "pull", kw["image"]])
                 return {"status": "success", "pulled": kw["image"]}
             elif a == "build":
-                subprocess.run(["docker", "build", "-t", kw.get("image", "app"), "."], capture_output=True)
+                _run(["docker", "build", "-t", kw.get("image", "app"), "."])
                 return {"status": "success", "built": kw.get("image", "app")}
         except Exception as e:
             return {"status": "error", "message": str(e)}
@@ -116,7 +113,7 @@ class KubernetesTool(Tool):
                 cmd = ["kubectl", "logs", "--tail=50", name, "-n", ns]
             else:
                 cmd = ["kubectl", a, res] + ([name] if name else []) + ["-n", ns]
-            r = subprocess.run(cmd, capture_output=True, text=True)
+            r = _run(cmd)
             return {"status": "success", "output": r.stdout[:3000] or r.stderr[:1000]}
         except Exception as e:
             return {"status": "error", "message": str(e)}
@@ -232,7 +229,7 @@ class DockerComposeTool(Tool):
         if a == "logs":
             cmd = ["docker", "compose", "-f", f, "logs", "--tail=50"] + ([svc] if svc else [])
         try:
-            r = subprocess.run(cmd, capture_output=True, text=True)
+            r = _run(cmd)
             return {"status": "success", "output": (r.stdout or r.stderr)[:3000]}
         except Exception as e:
             return {"status": "error", "message": str(e)}
@@ -307,12 +304,11 @@ class NginxConfigTool(Tool):
                 "config": f"server {{\n    listen 80;\n    server_name {d};\n    location / {{\n        proxy_pass http://{u};\n        proxy_set_header Host $host;\n    }}\n}}",
             }
         elif a in ("test", "reload"):
-            r = subprocess.run(
-                ["nginx", "-t" if a == "test" else "-s", "reload" if a == "reload" else ""],
-                capture_output=True,
-                text=True,
-            )
-            return {"status": "success", "output": r.stderr or r.stdout}
+            try:
+                r = _run(["nginx", "-t"] if a == "test" else ["nginx", "-s", "reload"])
+                return {"status": "success", "output": r.stderr or r.stdout}
+            except Exception as e:
+                return {"status": "error", "message": str(e)}
         return {"status": "error", "message": f"Unknown: {a}"}
 
 
@@ -347,7 +343,7 @@ class CloudDeployTool(Tool):
                 cmd = ["gcloud", "run", "services", a, svc]
             else:
                 cmd = ["az", "webapp", a, "--name", svc]
-            r = subprocess.run(cmd, capture_output=True, text=True)
+            r = _run(cmd)
             return {"status": "success", "output": (r.stdout or r.stderr)[:3000]}
         except Exception as e:
             return {"status": "error", "message": str(e)}
