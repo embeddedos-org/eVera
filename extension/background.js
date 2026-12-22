@@ -106,6 +106,20 @@ function updateBadge(status) {
     chrome.action.setBadgeText({ text: status === "connected" ? "" : "!" });
 }
 
+// --- Text Actions ---
+const BACKEND_UNREACHABLE = "Error: Could not reach eVera backend. Is it running?";
+
+async function runTextAction(action, text) {
+    const saved = await chrome.storage.sync.get(["serverUrl"]);
+    const response = await fetch(`${saved.serverUrl || serverUrl}/extension/${action}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+    });
+    if (!response.ok) return `Error: eVera server returned ${response.status}.`;
+    return (await response.json()).result;
+}
+
 // --- Context Menu Handlers ---
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     const selectedText = info.selectionText;
@@ -132,25 +146,20 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     } else {
         // Use REST endpoint
         try {
-            const response = await fetch(`${serverUrl}/extension/${action}`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ text: selectedText }),
-            });
-            const result = await response.json();
+            const result = await runTextAction(action, selectedText);
 
             // Send result to content script for inline display
             chrome.tabs.sendMessage(tab.id, {
                 type: "vera-result",
                 action: action,
-                result: result.result,
+                result: result,
             });
         } catch (e) {
             console.error("[eVera] Extension action failed:", e);
             chrome.tabs.sendMessage(tab.id, {
                 type: "vera-result",
                 action: action,
-                result: "Error: Could not reach eVera backend. Is it running?",
+                result: BACKEND_UNREACHABLE,
             });
         }
     }
@@ -160,6 +169,16 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.type === "get-status") {
         sendResponse({ connected, serverUrl });
+        return true;
+    }
+
+    if (message.type === "text-action") {
+        runTextAction(message.action, message.text)
+            .catch((e) => {
+                console.error("[eVera] Extension action failed:", e);
+                return BACKEND_UNREACHABLE;
+            })
+            .then((result) => sendResponse({ result }));
         return true;
     }
 
