@@ -29,6 +29,28 @@ logger = logging.getLogger(__name__)
 
 litellm.set_verbose = False
 
+# Our provider name → the prefix LiteLLM routes by.  LM Studio, Jan and
+# llama.cpp serve the OpenAI API at the api_base we pass.  Ollama and Groq ids
+# in the registry already carry LiteLLM's own prefix.
+_LITELLM_PREFIX = {
+    "openai": "openai",
+    "anthropic": "anthropic",
+    "gemini": "gemini",
+    "mistral": "mistral",
+    "deepseek": "deepseek",
+    "together": "together_ai",
+    "perplexity": "perplexity",
+    "lmstudio": "openai",
+    "jan": "openai",
+    "llamacpp": "openai",
+}
+
+
+def _litellm_model(config: ModelConfig) -> str:
+    """The registry id as LiteLLM expects it, e.g. "pplx/sonar" → "perplexity/sonar"."""
+    prefix = _LITELLM_PREFIX.get(config.provider)
+    return f"{prefix}/{config.id.split('/', 1)[-1]}" if prefix else config.id
+
 
 @dataclass
 class TokenUsage:
@@ -195,7 +217,7 @@ class ProviderManager:
             start = time.monotonic()
             try:
                 kwargs: dict[str, Any] = {
-                    "model": test_model.id,
+                    "model": _litellm_model(test_model),
                     "messages": [{"role": "user", "content": "hi"}],
                     "max_tokens": 5,
                     "temperature": 0,
@@ -325,7 +347,7 @@ class ProviderManager:
         start = time.monotonic()
 
         kwargs: dict = {
-            "model": model_config.id,
+            "model": _litellm_model(model_config),
             "messages": messages,
             "max_tokens": max_tokens or 2048,
             "temperature": temperature if temperature is not None else 0.7,
@@ -466,7 +488,7 @@ class ProviderManager:
     ):
         """Stream from a specific model."""
         kwargs: dict = {
-            "model": model_config.id,
+            "model": _litellm_model(model_config),
             "messages": messages,
             "max_tokens": max_tokens or 2048,
             "temperature": temperature if temperature is not None else 0.7,
