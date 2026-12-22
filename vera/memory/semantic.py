@@ -4,9 +4,22 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
+
+# Words that say nothing about which fact a message refers to
+_STOPWORDS = frozenset(
+    "about and are but can could did does for from had has have her his how into its just let like may not "
+    "now our please she should tell than that the their them then there they this too use user was were what "
+    "when where which who why will with would you your".split()
+)
+
+
+def _words(text: str) -> set[str]:
+    """Split text (including snake_case keys) into lowercase words worth matching."""
+    return {w for w in re.findall(r"[^\W_]+", text.lower()) if len(w) > 2 and w not in _STOPWORDS}
 
 
 class SemanticMemory:
@@ -27,9 +40,17 @@ class SemanticMemory:
         return self._facts.get(key.lower().strip())
 
     def search(self, query: str) -> dict[str, str]:
-        """Find facts whose key or value contains the query."""
+        """Find facts whose key or value contains the query or shares a word with it.
+
+        The query is usually a whole message, which no fact contains as such.
+        """
         query_lower = query.lower()
-        return {k: v for k, v in self._facts.items() if query_lower in k or query_lower in v.lower()}
+        query_words = _words(query)
+        return {
+            k: v
+            for k, v in self._facts.items()
+            if query_lower in k or query_lower in v.lower() or query_words & _words(f"{k} {v}")
+        }
 
     def get_all(self) -> dict[str, str]:
         return dict(self._facts)
