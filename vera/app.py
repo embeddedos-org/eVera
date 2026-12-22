@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi.encoders import jsonable_encoder
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -993,7 +994,7 @@ def create_app(brain: VeraBrain | None = None) -> FastAPI:
                     await websocket.send_json(
                         {
                             "type": "status",
-                            **brain_instance.get_status(),
+                            **jsonable_encoder(brain_instance.get_status()),
                         }
                     )
 
