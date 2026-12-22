@@ -50,12 +50,12 @@ def _parse_email(raw_msg: bytes) -> dict[str, Any]:
             if part.get_content_type() == "text/plain":
                 payload = part.get_payload(decode=True)
                 if payload:
-                    body = payload.decode("utf-8", errors="replace")
+                    body = _decode_payload(payload, part.get_content_charset())
                     break
     else:
         payload = msg.get_payload(decode=True)
         if payload:
-            body = payload.decode("utf-8", errors="replace")
+            body = _decode_payload(payload, msg.get_content_charset())
 
     from_header = msg.get("From", "")
     # Extract name and email
@@ -72,6 +72,16 @@ def _parse_email(raw_msg: bytes) -> dict[str, Any]:
         "body": body[:2000],
         "message_id": msg.get("Message-ID", ""),
     }
+
+
+def _decode_payload(payload: bytes, charset: str | None) -> str:
+    """Decode a text body with its declared charset; UTF-8 if none, ASCII or unknown."""
+    if charset is None or charset == "us-ascii":
+        charset = "utf-8"  # a superset of ASCII, and some senders mislabel UTF-8 as ASCII
+    try:
+        return payload.decode(charset, errors="replace")
+    except LookupError:
+        return payload.decode("utf-8", errors="replace")
 
 
 class ReadInboxTool(Tool):
