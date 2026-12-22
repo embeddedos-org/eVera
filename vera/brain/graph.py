@@ -216,8 +216,9 @@ def build_graph(
 
         # Policy check
         decision = policy_service.check(agent_name, intent)
-        state["safety_approved"] = decision.action == PolicyAction.ALLOW
-        state["needs_confirmation"] = decision.action == PolicyAction.CONFIRM
+        confirmed = state.get("metadata", {}).get("confirmed_action") == f"{agent_name}.{intent}"
+        state["needs_confirmation"] = decision.action == PolicyAction.CONFIRM and not confirmed
+        state["safety_approved"] = decision.action != PolicyAction.DENY and not state["needs_confirmation"]
 
         if decision.action == PolicyAction.DENY:
             state["safety_approved"] = False

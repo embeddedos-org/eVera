@@ -96,7 +96,13 @@ class VeraBrain:
         """Callback for SCREEN_CONTEXT events from VisionMonitor."""
         self._last_screen_context = data.get("description", "")
 
-    async def process(self, transcript: str, session_id: str | None = None, voice_mode: bool = False) -> VeraResponse:
+    async def process(
+        self,
+        transcript: str,
+        session_id: str | None = None,
+        voice_mode: bool = False,
+        confirmed_action: str | None = None,
+    ) -> VeraResponse:
         """Process a user transcript through the full LangGraph pipeline.
 
         Runs the transcript through: enrich_memory → classify → safety_check →
@@ -105,6 +111,8 @@ class VeraBrain:
         @param transcript: The user's natural language input.
         @param session_id: Optional session identifier for multi-session support.
         @param voice_mode: If True, agents use concise spoken-style responses.
+        @param confirmed_action: "agent.intent" the user has just confirmed; that action
+            alone skips the confirmation step.
         @return VeraResponse with the agent's response, metadata, and mood.
         """
         metadata: dict[str, Any] = {}
@@ -112,6 +120,8 @@ class VeraBrain:
             metadata["screen_context"] = self._last_screen_context
         if voice_mode:
             metadata["voice_mode"] = True
+        if confirmed_action:
+            metadata["confirmed_action"] = confirmed_action
 
         initial_state: VeraState = {
             "transcript": transcript,
@@ -166,7 +176,7 @@ class VeraBrain:
         @param session_id: Session ID to look up the pending action.
         @return VeraResponse with the confirmed action's result.
         """
-        pending = getattr(self, "_pending_actions", {}).get(session_id)
+        pending = getattr(self, "_pending_actions", {}).pop(session_id, None)
 
         if not pending:
             return VeraResponse(
@@ -181,10 +191,13 @@ class VeraBrain:
             result = await self.process(
                 transcript=pending.get("transcript", ""),
                 session_id=session_id,
+                confirmed_action=f"{pending.get('agent', '')}.{pending.get('intent', '')}",
             )
 
-            # Clear the pending action
-            self._pending_actions.pop(session_id, None)
+            # process() reports failures in its response, and asks again if the
+            # replay was classified as a different action. Neither is "Done!".
+            if result.needs_confirmation or (result.metadata or {}).get("error"):
+                return result
 
             return VeraResponse(
                 response=f"Done! ✅ {result.response}",
