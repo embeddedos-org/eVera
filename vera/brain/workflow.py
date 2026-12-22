@@ -267,14 +267,18 @@ class WorkflowEngine:
         return {"status": "unknown_step_type"}
 
     def _resolve_templates(self, params: dict, outputs: dict, variables: dict) -> dict:
-        """Replace {{steps.X.output}} and {{vars.X}} in params."""
-        resolved = {}
-        for key, value in params.items():
+        """Replace {{steps.X.output}} and {{vars.X}} in params, including inside lists and objects."""
+
+        def resolve(value: Any) -> Any:
             if isinstance(value, str):
-                resolved[key] = self._resolve_template_string(value, outputs, variables)
-            else:
-                resolved[key] = value
-        return resolved
+                return self._resolve_template_string(value, outputs, variables)
+            if isinstance(value, list):
+                return [resolve(item) for item in value]
+            if isinstance(value, dict):
+                return {key: resolve(item) for key, item in value.items()}
+            return value
+
+        return resolve(params)
 
     def _resolve_template_string(self, template: str, outputs: dict, variables: dict) -> str:
         """Replace template variables in a string."""
