@@ -244,10 +244,10 @@ export class EveraChatViewProvider implements vscode.WebviewViewProvider {
 </head>
 <body>
   <div id="toolbar">
-    <button onclick="vscode.postMessage({type:'switchModel'})">⚡ Model</button>
-    <button onclick="vscode.postMessage({type:'switchMode'})">🌐 Mode</button>
-    <button onclick="vscode.postMessage({type:'openDashboard'})">📊 Dashboard</button>
-    <button onclick="vscode.postMessage({type:'openSettings'})">⚙️</button>
+    <button data-command="switchModel">⚡ Model</button>
+    <button data-command="switchMode">🌐 Mode</button>
+    <button data-command="openDashboard">📊 Dashboard</button>
+    <button data-command="openSettings">⚙️</button>
   </div>
   <div id="messages">
     <div id="welcome">
@@ -288,6 +288,11 @@ export class EveraChatViewProvider implements vscode.WebviewViewProvider {
       sendBtn.disabled = true;
       vscode.postMessage({ type: 'chat', text });
     }
+
+    // The CSP blocks inline onclick handlers, so bind the toolbar from here.
+    document.querySelectorAll('#toolbar button').forEach((btn) => {
+      btn.addEventListener('click', () => vscode.postMessage({ type: btn.dataset.command }));
+    });
 
     sendBtn.addEventListener('click', send);
     inputEl.addEventListener('keydown', (e) => {
