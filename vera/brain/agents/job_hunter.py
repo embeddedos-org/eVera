@@ -399,9 +399,10 @@ class FillApplicationTool(Tool):
 
             # Build mapping of field keywords to values
             field_map = {
-                "name": personal.get("name", ""),
+                # "first" and "last" go before "name", which also matches "first_name"
                 "first": personal.get("name", "").split()[0] if personal.get("name") else "",
                 "last": personal.get("name", "").split()[-1] if personal.get("name") else "",
+                "name": personal.get("name", ""),
                 "email": personal.get("email", ""),
                 "phone": personal.get("phone", ""),
                 "location": personal.get("location", ""),
