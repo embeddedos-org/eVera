@@ -132,8 +132,11 @@ function startBackend() {
         console.error(`[Backend ERR] ${data.toString().trim()}`);
     });
 
+    const proc = backendProcess;
     backendProcess.on("exit", (code, signal) => {
         console.log(`[Backend] Exited with code ${code}, signal ${signal}`);
+        // Stopped on purpose; by now a new backend may be running in its place
+        if (backendProcess !== proc) return;
         backendRunning = false;
         backendProcess = null;
 
@@ -179,6 +182,7 @@ function stopBackend() {
         }, 5000);
 
         backendProcess = null;
+        backendRunning = false;
     }
 }
 
