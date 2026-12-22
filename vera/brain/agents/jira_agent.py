@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import base64
 import logging
+import re
 from typing import Any
 
 from vera.brain.agents.base import BaseAgent, Tool
@@ -296,6 +297,10 @@ class AddCommentTool(Tool):
         return {"status": "success", "ticket_id": ticket_id, "comment_id": result["data"].get("id", "")}
 
 
+# Every JQL clause has an operator; "and"/"or" alone also occur in plain text.
+_JQL_PATTERN = re.compile(r"[=~<>]|\bin\s*\(|\bis\s+(not\s+)?(empty|null)\b|^\s*order\s+by\b", re.IGNORECASE)
+
+
 class SearchTicketsTool(Tool):
     def __init__(self):
         super().__init__(
@@ -311,7 +316,7 @@ class SearchTicketsTool(Tool):
 
         jql = (
             query
-            if any(kw in query.lower() for kw in ["=", "and", "or", "order by"])
+            if _JQL_PATTERN.search(query)
             else f'text ~ "{query}" ORDER BY updated DESC'
         )
 
