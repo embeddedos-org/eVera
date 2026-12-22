@@ -427,12 +427,16 @@ class StockNewsTool(Tool):
 
             articles = []
             for item in news[:10]:
+                # Newer yfinance nests the article under "content"; older
+                # versions have the fields at the top level.
+                content = item.get("content") or {}
+                url = content.get("canonicalUrl") or content.get("clickThroughUrl") or {}
                 articles.append(
                     {
-                        "title": item.get("title", ""),
-                        "publisher": item.get("publisher", ""),
-                        "link": item.get("link", ""),
-                        "published": item.get("providerPublishTime", ""),
+                        "title": content.get("title") or item.get("title", ""),
+                        "publisher": (content.get("provider") or {}).get("displayName") or item.get("publisher", ""),
+                        "link": url.get("url") or item.get("link", ""),
+                        "published": content.get("pubDate") or item.get("providerPublishTime", ""),
                     }
                 )
 
