@@ -81,6 +81,14 @@ TIER0_PATTERNS: list[tuple[re.Pattern, str, str, str]] = [
     ),
 ]
 
+# Words that may surround a Tier 0 phrase without turning it into a request.
+# "hey Vera, stop" is still small talk; "cancel my 3pm meeting" is not.
+_TIER0_FILLER: frozenset[str] = frozenset(
+    "a again all and are bye current date day everyone for good goodbye hello help hey hi is it later lot me much "
+    "night no now ok okay please right s see so tell thank thanks that the then there this time today tomorrow "
+    "vera very well what who you".split()
+)
+
 # Intent → Agent mapping for LLM classification
 INTENT_AGENT_MAP: dict[str, str] = {
     "schedule": "life_manager",
@@ -789,6 +797,9 @@ class TierRouter:
         for pattern, agent, intent, template in TIER0_PATTERNS:
             match = pattern.search(transcript)
             if match:
+                rest = f"{transcript[: match.start()]} {transcript[match.end() :]}".lower()
+                if intent != "set_timer" and set(re.findall(r"\w+", rest)) - _TIER0_FILLER:
+                    continue  # part of a longer request, which an agent must handle
                 logger.info("Tier 0 match: intent=%s agent=%s", intent, agent)
                 return RouteDecision(
                     tier=ModelTier.REFLEX,
