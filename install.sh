@@ -32,8 +32,9 @@ command -v git &>/dev/null || err "git is required. Install it with: sudo apt in
 # Clone or update
 if [ -d "$INSTALL_DIR/.git" ]; then
   echo "  Updating existing install at $INSTALL_DIR..."
-  git -C "$INSTALL_DIR" pull --ff-only origin "$BRANCH" 2>/dev/null || \
+  git -C "$INSTALL_DIR" pull --ff-only origin "$BRANCH" 2>/dev/null || {
     git -C "$INSTALL_DIR" fetch origin && git -C "$INSTALL_DIR" reset --hard "origin/$BRANCH"
+  }
   ok "Repository updated"
 else
   echo "  Cloning eVera to $INSTALL_DIR..."
