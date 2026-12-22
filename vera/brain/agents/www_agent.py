@@ -174,13 +174,17 @@ class StockDataTool(Tool):
             ticker = yf.Ticker(symbol)
             if data_type == "price":
                 info = ticker.fast_info
+                price = getattr(info, "last_price", None)
+                previous_close = getattr(info, "regular_market_previous_close", None)
+                known = price is not None and previous_close is not None
                 return {
                     "status": "success",
                     "symbol": symbol,
-                    "price": getattr(info, "last_price", None),
-                    "change": getattr(info, "regular_market_previous_close", None),
+                    "price": price,
+                    "previous_close": previous_close,
+                    "change": round(price - previous_close, 4) if known else None,
                     "market_cap": getattr(info, "market_cap", None),
-                    "volume": getattr(info, "three_month_average_volume", None),
+                    "volume": getattr(info, "last_volume", None),
                 }
             elif data_type == "history":
                 hist = ticker.history(period=period)
