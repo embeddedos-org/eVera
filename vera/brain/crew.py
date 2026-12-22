@@ -106,7 +106,7 @@ Rules:
                     id=str(t.get("id", i)),
                     agent_name=t.get("agent", "companion"),
                     instruction=t.get("instruction", ""),
-                    depends_on=t.get("depends_on", []),
+                    depends_on=[str(dep) for dep in t.get("depends_on") or []],
                 )
                 for i, t in enumerate(tasks_data)
             ]
