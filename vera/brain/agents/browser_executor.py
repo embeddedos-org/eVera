@@ -64,13 +64,10 @@ class BrowserExecutor:
         from vera.brain.agents.browser import (
             ClickTool,
             ExtractTextTool,
-            FillFormTool,
             GoBackTool,
             NavigateTool,
-            ScreenshotTool,
+            PageScreenshotTool,
             ScrollTool,
-            SelectOptionTool,
-            TypeTextTool,
         )
 
         task_id = str(uuid.uuid4())[:8]
@@ -88,11 +85,11 @@ class BrowserExecutor:
             "click": ClickTool(),
             "type_text": TypeTextTool(),
             "scroll": ScrollTool(),
-            "screenshot": ScreenshotTool(),
+            "screenshot": PageScreenshotTool(),
             "extract_text": ExtractTextTool(),
             "go_back": GoBackTool(),
             "select_option": SelectOptionTool(),
-            "fill_form": FillFormTool(),
+            "fill_form": FillFieldsTool(),
             "wait_for_element": WaitForElementTool(),
             "execute_js": ExecuteJSTool(),
         }
@@ -217,6 +214,71 @@ class BrowserExecutor:
 
 
 # --- Additional tools referenced by the executor ---
+
+
+class TypeTextTool:
+    """Type text into the field matched by a CSS selector."""
+
+    name = "type_text"
+
+    async def execute(self, **kwargs: Any) -> dict[str, Any]:
+        from vera.brain.agents.browser import _get_page
+
+        selector = kwargs.get("selector", "")
+        text = kwargs.get("text", "")
+
+        if not selector:
+            return {"status": "error", "message": "No selector provided"}
+
+        try:
+            page = await _get_page()
+            if kwargs.get("clear_first", True):
+                await page.fill(selector, text, timeout=10000)
+            else:
+                await page.locator(selector).first.press_sequentially(text, timeout=10000)
+            return {"status": "success", "selector": selector}
+        except Exception as e:
+            return {"status": "error", "message": str(e)}
+
+
+class SelectOptionTool:
+    """Select a dropdown option by value or label."""
+
+    name = "select_option"
+
+    async def execute(self, **kwargs: Any) -> dict[str, Any]:
+        from vera.brain.agents.browser import _get_page
+
+        selector = kwargs.get("selector", "")
+        value = kwargs.get("value", "")
+
+        if not selector:
+            return {"status": "error", "message": "No selector provided"}
+
+        try:
+            page = await _get_page()
+            selected = await page.select_option(selector, value, timeout=10000)
+            return {"status": "success", "selector": selector, "selected": selected}
+        except Exception as e:
+            return {"status": "error", "message": str(e)}
+
+
+class FillFieldsTool:
+    """Fill several fields from the planner's selector -> value mapping."""
+
+    name = "fill_form"
+
+    async def execute(self, **kwargs: Any) -> dict[str, Any]:
+        fields = kwargs.get("fields")
+        if not isinstance(fields, dict) or not fields:
+            return {"status": "error", "message": "No fields provided"}
+
+        type_text = TypeTextTool()
+        for selector, value in fields.items():
+            result = await type_text.execute(selector=selector, text=str(value))
+            if result["status"] != "success":
+                return {"status": "error", "message": f"Could not fill {selector}: {result['message']}"}
+        return {"status": "success", "filled": list(fields)}
 
 
 class WaitForElementTool:
