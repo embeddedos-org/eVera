@@ -915,6 +915,8 @@ def create_app(brain: VeraBrain | None = None) -> FastAPI:
                         )
                         continue
                     if lower in ("no", "nope", "cancel", "nevermind", "never mind", "don't", "stop"):
+                        if hasattr(brain_instance, "_pending_actions"):
+                            brain_instance._pending_actions.pop(session_id, None)
                         await websocket.send_json(
                             {
                                 "type": "response",
