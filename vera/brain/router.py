@@ -881,7 +881,9 @@ class TierRouter:
         """Use LLM to classify intent."""
         import json as json_mod
 
-        prompt = CLASSIFICATION_PROMPT.format(transcript=transcript)
+        # Not str.format(): the prompt contains a literal JSON object, whose
+        # braces format() would read as a replacement field.
+        prompt = CLASSIFICATION_PROMPT.replace("{transcript}", transcript)
         result = await self._provider.complete(
             messages=[{"role": "user", "content": prompt}],
             tier=tier,
