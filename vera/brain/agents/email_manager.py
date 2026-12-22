@@ -275,7 +275,7 @@ class SearchEmailsTool(Tool):
                 criteria_parts.append(f'FROM "{from_addr}"')
             if subject_filter:
                 criteria_parts.append(f'SUBJECT "{subject_filter}"')
-            if query and not from_addr and not subject_filter:
+            if query:
                 criteria_parts.append(f'TEXT "{query}"')
 
             criteria = " ".join(criteria_parts) if criteria_parts else "ALL"
