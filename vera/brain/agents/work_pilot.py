@@ -194,14 +194,19 @@ class CompleteWorkItemTool(Tool):
         from vera.brain.agents.git_agent import GitCommitTool, GitCreatePRTool, GitPushTool, GitStatusTool
 
         status_result = await GitStatusTool().execute(repo_path=repo)
-        if status_result.get("status") == "success" and not status_result.get("output", "").strip():
+        clean = status_result.get("status") == "success" and not status_result.get("output", "").strip()
+        if clean and not item.get("committed"):
             return {"status": "error", "message": "No changes to commit. Make code changes first."}
 
         # 2. Commit
         commit_msg = kwargs.get("commit_message", "") or f"feat({ticket_id}): {summary}"
-        commit_result = await GitCommitTool().execute(message=commit_msg, repo_path=repo, all=True)
-        if commit_result.get("status") != "success":
-            return {"status": "error", "message": f"Commit failed: {commit_result.get('error', '')}"}
+        if not clean:
+            commit_result = await GitCommitTool().execute(message=commit_msg, repo_path=repo, all=True)
+            if commit_result.get("status") != "success":
+                return {"status": "error", "message": f"Commit failed: {commit_result.get('error', '')}"}
+            # Remembered so that a retry after a failed push or PR isn't stopped by the clean tree
+            item["committed"] = True
+            _save_work_items(items)
 
         # 3. Push
         push_result = await GitPushTool().execute(repo_path=repo, branch=branch)
