@@ -33,8 +33,10 @@ export default function App() {
   };
 
   const saveConfig = async (config: ServerConfig) => {
-    await AsyncStorage.setItem('vera_server_config', JSON.stringify(config));
+    // Set the state first: the caller opens the chat screen without waiting for
+    // storage, and that screen needs the config on its first render.
     setServerConfig(config);
+    await AsyncStorage.setItem('vera_server_config', JSON.stringify(config));
   };
 
   if (loading) return null;
