@@ -71,8 +71,12 @@ class VoiceSession:
             await self._event_bus.publish(EventType.SESSION_STARTED)
 
     async def deactivate(self) -> None:
-        """Transition to LISTENING state and publish SESSION_ENDED."""
-        if self._state == SessionState.LISTENING:
+        """Transition to LISTENING state and publish SESSION_ENDED.
+
+        Does nothing in always-on mode, where the user was never told to say a
+        wake word.
+        """
+        if self._state == SessionState.LISTENING or not self._wake_enabled:
             return
         self._state = SessionState.LISTENING
         logger.info("Voice session deactivated")
