@@ -21,14 +21,17 @@ from __future__ import annotations
 import json
 import logging
 import re
+import shutil
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 logger = logging.getLogger(__name__)
 
-DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+DATA_DIR = Path(__file__).resolve().parent.parent.parent / "data"
 WORKFLOWS_DIR = DATA_DIR / "workflows"
+# Where workflows were saved before; files found here are moved to WORKFLOWS_DIR.
+LEGACY_WORKFLOWS_DIR = Path(__file__).resolve().parent.parent / "data" / "workflows"
 
 
 class WorkflowStep:
@@ -100,6 +103,9 @@ class WorkflowEngine:
     def _load_workflows(self) -> None:
         """Load saved workflows from disk."""
         WORKFLOWS_DIR.mkdir(parents=True, exist_ok=True)
+        for old in LEGACY_WORKFLOWS_DIR.glob("*.json"):
+            if not (WORKFLOWS_DIR / old.name).exists():
+                shutil.move(str(old), str(WORKFLOWS_DIR / old.name))
         for path in WORKFLOWS_DIR.glob("*.json"):
             try:
                 config = json.loads(path.read_text())
