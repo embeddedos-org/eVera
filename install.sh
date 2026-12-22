@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # =============================================================================
 #  eVera — Remote One-Liner Installer
-#  Usage:  curl -fsSL https://raw.githubusercontent.com/embeddedos-org/eVera/main/install.sh | bash
+#  Usage:  curl -fsSL https://raw.githubusercontent.com/embeddedos-org/eVera/master/install.sh | bash
 #          curl -fsSL .../install.sh | bash -s -- --minimal
 #          curl -fsSL .../install.sh | bash -s -- --build-desktop
 # =============================================================================
@@ -9,7 +9,7 @@ set -euo pipefail
 
 REPO="https://github.com/embeddedos-org/eVera.git"
 INSTALL_DIR="${EVERA_DIR:-$HOME/eVera}"
-BRANCH="${EVERA_BRANCH:-main}"
+BRANCH="${EVERA_BRANCH:-master}"
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
 CYAN='\033[0;36m'; BOLD='\033[1m'; RESET='\033[0m'

@@ -163,12 +163,11 @@ python main.py --mode server  # then open http://localhost:8000
 
 The script needs network access.
 
-A remote installer exists (`install.sh`). It clones the branch `main` by
-default, but this repository's default branch is `master`. Set `EVERA_BRANCH`
-when you use it:
+A remote installer exists (`install.sh`). It clones the `master` branch; set
+`EVERA_BRANCH` for another one:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/embeddedos-org/eVera/master/install.sh | EVERA_BRANCH=master bash
+curl -fsSL https://raw.githubusercontent.com/embeddedos-org/eVera/master/install.sh | bash
 ```
 
 ### Windows
