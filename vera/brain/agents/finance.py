@@ -96,14 +96,10 @@ class CheckBalancesTool(Tool):
                     "message": "VERA_PLAID_ACCESS_TOKEN not set. Complete Plaid Link flow first.",
                 }
 
-            host_map = {
-                "sandbox": plaid.Environment.Sandbox,
-                "development": plaid.Environment.Development,
-                "production": plaid.Environment.Production,
-            }
-            configuration = plaid.Configuration(
-                host=host_map.get(env, plaid.Environment.Sandbox), api_key={"clientId": client_id, "secret": secret}
-            )
+            # Look up only the configured environment: newer plaid-python
+            # versions no longer have Environment.Development.
+            host = getattr(plaid.Environment, env.capitalize(), plaid.Environment.Sandbox)
+            configuration = plaid.Configuration(host=host, api_key={"clientId": client_id, "secret": secret})
             api_client = plaid.ApiClient(configuration)
             client = plaid_api.PlaidApi(api_client)
 
@@ -129,7 +125,11 @@ class CheckBalancesTool(Tool):
                 "total_balance": sum(a["balance"] or 0 for a in accounts),
             }
         except ImportError:
-            return {"status": "error", "message": "plaid-python not installed. Run: pip install plaid-python"}
+            # plaid-python 48 replaced the plaid.api layout used here.
+            return {
+                "status": "error",
+                "message": "No compatible plaid-python installed. Run: pip install 'plaid-python<48'",
+            }
         except Exception as e:
             return {"status": "error", "message": str(e)}
 
