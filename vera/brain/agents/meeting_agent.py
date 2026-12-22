@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -44,6 +45,17 @@ Meeting Notes:
 """
 
 
+def _parse_json(text: str) -> Any:
+    """Parse the model's JSON answer, with or without a markdown code fence around it."""
+    try:
+        return json.loads(text.strip())
+    except json.JSONDecodeError:
+        fence_match = re.search(r"```(?:json)?\s*(.*?)\s*```", text, re.DOTALL)
+        if not fence_match:
+            raise
+        return json.loads(fence_match.group(1))
+
+
 class ExtractActionItemsTool(Tool):
     def __init__(self):
         super().__init__(
@@ -70,7 +82,7 @@ class ExtractActionItemsTool(Tool):
                 temperature=0.2,
             )
 
-            parsed = json.loads(result.content.strip())
+            parsed = _parse_json(result.content)
             return {
                 "status": "success",
                 "summary": parsed.get("summary", ""),
@@ -128,7 +140,7 @@ class ParseMeetingNotesTool(Tool):
             if output_format == "markdown":
                 return {"status": "success", "format": "markdown", "content": result.content}
 
-            parsed = json.loads(result.content.strip())
+            parsed = _parse_json(result.content)
             return {"status": "success", "format": output_format, "meeting": parsed}
         except json.JSONDecodeError:
             return {"status": "partial", "raw_output": result.content}
