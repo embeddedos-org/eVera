@@ -32,8 +32,9 @@ logger = logging.getLogger("evera.whatsapp")
 
 class WhatsAppTwilio:
     """
-    Send/receive WhatsApp messages via Twilio.
-    Incoming messages arrive at POST /webhooks/whatsapp (registered in app.py).
+    Send WhatsApp messages via Twilio.
+    Incoming Twilio webhooks are not wired to a server route; POST /webhook/whatsapp
+    accepts only messages relayed by the local whatsapp-web.js bridge.
     """
 
     def __init__(self):
