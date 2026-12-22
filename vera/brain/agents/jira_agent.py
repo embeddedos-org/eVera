@@ -81,6 +81,30 @@ def _format_issue(issue: dict) -> dict[str, Any]:
     }
 
 
+# /search/jql returns only issue ids unless the fields are named.
+_SEARCH_FIELDS = "summary,status,priority,issuetype,assignee,reporter,created,updated,description,labels"
+
+
+async def _search_issues(jql: str, max_results: int) -> dict[str, Any]:
+    """Run a JQL search and return the first page of tickets."""
+    result = await _jira_request(
+        "GET",
+        "/rest/api/3/search/jql",
+        params={"jql": jql, "maxResults": max_results, "fields": _SEARCH_FIELDS},
+    )
+    if result["status"] != "success":
+        return result
+
+    issues = result["data"].get("issues", [])
+    return {
+        "status": "success",
+        # The API gives no overall count, only whether there are more pages.
+        "total": len(issues),
+        "has_more": not result["data"].get("isLast", True),
+        "tickets": [_format_issue(i) for i in issues],
+    }
+
+
 class GetTicketTool(Tool):
     def __init__(self):
         super().__init__(
@@ -114,16 +138,7 @@ class GetMyTicketsTool(Tool):
         if status_filter:
             jql = f'assignee=currentUser() AND status="{status_filter}" ORDER BY updated DESC'
 
-        result = await _jira_request("GET", "/rest/api/3/search", params={"jql": jql, "maxResults": 20})
-        if result["status"] != "success":
-            return result
-
-        issues = result["data"].get("issues", [])
-        return {
-            "status": "success",
-            "total": result["data"].get("total", 0),
-            "tickets": [_format_issue(i) for i in issues],
-        }
+        return await _search_issues(jql, 20)
 
 
 class ListSprintTicketsTool(Tool):
@@ -315,16 +330,7 @@ class SearchTicketsTool(Tool):
             else f'text ~ "{query}" ORDER BY updated DESC'
         )
 
-        result = await _jira_request("GET", "/rest/api/3/search", params={"jql": jql, "maxResults": 15})
-        if result["status"] != "success":
-            return result
-
-        issues = result["data"].get("issues", [])
-        return {
-            "status": "success",
-            "total": result["data"].get("total", 0),
-            "tickets": [_format_issue(i) for i in issues],
-        }
+        return await _search_issues(jql, 15)
 
 
 class JiraAgent(BaseAgent):
