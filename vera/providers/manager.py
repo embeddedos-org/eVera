@@ -446,12 +446,18 @@ class ProviderManager:
 
         last_error: Exception | None = None
         for model_config in models:
+            started = False
             try:
                 async for chunk in self._stream_model(messages, model_config, max_tokens, temperature):
+                    started = True
                     yield chunk
                 return
             except Exception as e:
                 logger.warning("Streaming model %s failed: %s", model_config.id, e)
+                if started:
+                    # Part of this answer has already reached the caller; the next
+                    # model would append a second, complete answer after it.
+                    raise
                 last_error = e
                 continue
 
