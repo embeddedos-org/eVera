@@ -9,7 +9,9 @@ just standalone functions that call the LLM with structured prompts.
 
 from __future__ import annotations
 
+import json
 import logging
+import re
 from pathlib import Path
 from typing import Any
 
@@ -41,6 +43,19 @@ def compute_complexity(content: str, file_path: str = "") -> str:
     if loc > 50:
         return "medium"
     return "low"
+
+
+def _parse_json_object(text: str) -> dict[str, Any]:
+    """Parse a model reply as a JSON object, with or without a markdown code fence.
+
+    @param text: Raw model reply.
+    @return Parsed object. Raises ValueError if the reply is not a JSON object.
+    """
+    fenced = re.search(r"^```\w*\s*\n(.*)\n\s*```", text, re.DOTALL | re.MULTILINE)
+    data = json.loads(fenced.group(1) if fenced else text)
+    if not isinstance(data, dict):
+        raise ValueError("model reply is not a JSON object")
+    return data
 
 
 async def summarize_code(
@@ -82,9 +97,7 @@ async def summarize_code(
     )
 
     try:
-        import json
-
-        data = json.loads(result.content)
+        data = _parse_json_object(result.content)
     except Exception:
         data = {"summary": result.content.strip(), "key_concepts": []}
 
@@ -124,9 +137,7 @@ async def explain_code(
     )
 
     try:
-        import json
-
-        data = json.loads(result.content)
+        data = _parse_json_object(result.content)
     except Exception:
         data = {"steps": [result.content.strip()], "key_line": {"number": 1, "explanation": ""}}
 
@@ -167,10 +178,9 @@ async def find_issues(
     )
 
     try:
-        import json
-
-        data = json.loads(result.content)
+        data = _parse_json_object(result.content)
     except Exception:
-        data = {"issues": []}
+        # An empty list would be shown as "No issues found"; pass the reply on instead
+        data = {"issues": [{"line": None, "severity": "medium", "description": result.content.strip(), "suggestion": ""}]}
 
     return data
