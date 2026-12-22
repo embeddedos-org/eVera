@@ -28,7 +28,7 @@ export class EveraApiClient {
   }
 
   async chat(message: string, sessionId?: string): Promise<string> {
-    const resp = await fetch(`${this.serverUrl}/api/chat`, {
+    const resp = await fetch(`${this.serverUrl}/chat`, {
       method: "POST",
       headers: this.headers(),
       body: JSON.stringify({
@@ -46,7 +46,7 @@ export class EveraApiClient {
     message: string,
     sessionId?: string
   ): AsyncGenerator<string> {
-    const resp = await fetch(`${this.serverUrl}/api/chat/stream`, {
+    const resp = await fetch(`${this.serverUrl}/chat/stream`, {
       method: "POST",
       headers: this.headers(),
       body: JSON.stringify({
@@ -60,21 +60,21 @@ export class EveraApiClient {
     }
     const reader = resp.body.getReader();
     const decoder = new TextDecoder();
+    let buffer = "";
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-      const chunk = decoder.decode(value, { stream: true });
-      for (const line of chunk.split("\n")) {
-        if (line.startsWith("data: ")) {
-          const payload = line.slice(6).trim();
-          if (payload === "[DONE]") return;
-          try {
-            const obj = JSON.parse(payload);
-            if (obj.token) yield obj.token;
-          } catch {
-            // non-JSON line, skip
-          }
-        }
+      // A network chunk can end in the middle of an event: keep the last,
+      // unfinished line for the next read.
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() || "";
+      for (const line of lines) {
+        if (!line.startsWith("data: ")) continue;
+        const event = JSON.parse(line.slice(6));
+        if (event.type === "token") yield event.content;
+        else if (event.type === "error") throw new Error(event.message);
+        else if (event.type === "done") return;
       }
     }
   }
