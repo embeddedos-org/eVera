@@ -187,6 +187,7 @@ class OfflineEmbedder:
             # Ollama failed mid-session — fall through to TF-IDF
             logger.warning("Ollama embedding failed; falling back to TF-IDF")
             self._ollama_ok = False
+            self._dimension = self._tfidf.dimension
         return self._tfidf.encode(texts)
 
     def get_sentence_embedding_dimension(self) -> int:
