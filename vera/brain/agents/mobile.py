@@ -213,8 +213,15 @@ class MobileControlAgent(BaseAgent):
     }
 
     def __init__(self, mobile_sessions: dict[str, Any] | None = None) -> None:
-        self._mobile_sessions_ref = mobile_sessions or {}
+        # An empty dict must be kept: it is the live one that /ws/mobile fills later.
+        self._mobile_sessions_ref = mobile_sessions if mobile_sessions is not None else {}
         super().__init__()
+
+    def attach_sessions(self, mobile_sessions: dict[str, Any]) -> None:
+        """Use the server's live session dict. The registry creates this agent before the server exists."""
+        self._mobile_sessions_ref = mobile_sessions
+        for tool in self._tools:
+            tool._mobile_sessions = mobile_sessions
 
     def _setup_tools(self) -> None:
         tools = [

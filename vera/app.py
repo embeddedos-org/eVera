@@ -1163,6 +1163,8 @@ def create_app(brain: VeraBrain | None = None) -> FastAPI:
 
     # Store mobile sessions on the app for agent access
     app.state.mobile_sessions = _mobile_sessions
+    if mobile_agent := AGENT_REGISTRY.get("mobile_controller"):
+        mobile_agent.attach_sessions(_mobile_sessions)
 
     # --- Diagram endpoints ---
 
