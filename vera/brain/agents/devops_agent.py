@@ -228,9 +228,11 @@ class DockerComposeTool(Tool):
         cmd = ["docker", "compose", "-f", f, a]
         svc = kw.get("service", "")
         if a == "up":
-            cmd = ["docker", "compose", "-f", f, "up", "-d"]
+            cmd.append("-d")
         if a == "logs":
-            cmd = ["docker", "compose", "-f", f, "logs", "--tail=50"] + ([svc] if svc else [])
+            cmd.append("--tail=50")
+        if svc:
+            cmd.append(svc)
         try:
             r = subprocess.run(cmd, capture_output=True, text=True)
             return {"status": "success", "output": (r.stdout or r.stderr)[:3000]}
