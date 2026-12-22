@@ -158,13 +158,13 @@ class PDFInfoTool(Tool):
             with open(kw["file_path"], "rb") as f:
                 r = PyPDF2.PdfReader(f)
                 meta = r.metadata
-            return {
-                "status": "success",
-                "pages": len(r.pages),
-                "title": meta.title if meta else "",
-                "author": meta.author if meta else "",
-                "creator": meta.creator if meta else "",
-            }
+                return {
+                    "status": "success",
+                    "pages": len(r.pages),
+                    "title": meta.title if meta else "",
+                    "author": meta.author if meta else "",
+                    "creator": meta.creator if meta else "",
+                }
         except ImportError:
             return {"status": "error", "message": "pip install PyPDF2"}
         except Exception as e:
