@@ -193,10 +193,12 @@ class WorkflowEngine:
         wf.run_count += 1
         self._save_workflow(wf)
 
+        steps_completed = len([s for s in wf.steps if s.status == "completed"])
         return {
-            "status": "success",
+            # A run with a failed or never-run step is not a success.
+            "status": "success" if steps_completed == len(wf.steps) else "error",
             "workflow": wf.name,
-            "steps_completed": len([s for s in wf.steps if s.status == "completed"]),
+            "steps_completed": steps_completed,
             "steps_failed": len([s for s in wf.steps if s.status == "failed"]),
             "results": step_outputs,
         }
