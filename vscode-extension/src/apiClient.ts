@@ -113,12 +113,19 @@ export class EveraApiClient {
   }
 
   async addToKnowledge(filename: string, content: string): Promise<any> {
-    const resp = await fetch(`${this.serverUrl}/knowledge/ingest`, {
+    const form = new FormData();
+    form.append("file", new Blob([content], { type: "text/plain" }), filename);
+    // fetch sets the multipart Content-Type, including its boundary
+    const headers = this.headers();
+    delete headers["Content-Type"];
+    const resp = await fetch(`${this.serverUrl}/knowledge/upload`, {
       method: "POST",
-      headers: this.headers(),
-      body: JSON.stringify({ filename, content, source: "vscode" }),
+      headers,
+      body: form,
     });
     if (!resp.ok) throw new Error(`eVera knowledge error: ${resp.status}`);
-    return resp.json();
+    const result = await resp.json() as any;
+    if (result.status === "error") throw new Error(result.message);
+    return result;
   }
 }
