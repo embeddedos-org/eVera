@@ -35,10 +35,6 @@ class VeraWearClient {
     private fun doConnect() {
         val request = Request.Builder()
             .url(serverUrl)
-            .build()
-
-        val request = Request.Builder()
-            .url(serverUrl)
             .addHeader("X-Vera-Client", "wear_os")
             .build()
 
