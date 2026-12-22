@@ -185,6 +185,7 @@ class WorkflowEngine:
                     step.status = "failed"
                     step.error = str(e)
                     logger.warning("Workflow step %s failed: %s", step.id, e)
+                    continue
 
                 completed.add(step.id)
 
