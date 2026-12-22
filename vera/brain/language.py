@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+import string
 from difflib import get_close_matches
 
 logger = logging.getLogger(__name__)
@@ -174,35 +175,32 @@ def correct_spelling(text: str) -> str:
     if not text:
         return text
 
-    corrected = text.lower()
+    corrected = text
 
     # Apply known corrections
     for wrong, right in VOICE_CORRECTIONS.items():
         corrected = re.sub(r"\b" + re.escape(wrong) + r"\b", right, corrected, flags=re.I)
 
     # Fuzzy match each word against command vocabulary
-    words = corrected.split()
-    fixed_words = []
-    for word in words:
+    def fix_word(match: re.Match) -> str:
+        word = match.group(0)
         if len(word) < 3:
-            fixed_words.append(word)
-            continue
+            return word
 
         # Check if word is already valid
-        if word.lower() in COMMAND_VOCABULARY:
-            fixed_words.append(word)
-            continue
+        if word.strip(string.punctuation).lower() in COMMAND_VOCABULARY:
+            return word
 
         # Try fuzzy match
         matches = get_close_matches(word.lower(), COMMAND_VOCABULARY, n=1, cutoff=0.9)
         if matches:
-            fixed_words.append(matches[0])
             logger.debug("Spell corrected: '%s' → '%s'", word, matches[0])
-        else:
-            fixed_words.append(word)
+            return matches[0]
+        return word
 
+    # Words that need no fix, and the whitespace between words, stay as typed
+    result = re.sub(r"\S+", fix_word, corrected)
     # Preserve original case for first word
-    result = " ".join(fixed_words)
     if text[0].isupper() and result:
         result = result[0].upper() + result[1:]
 
