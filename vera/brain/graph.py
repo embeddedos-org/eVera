@@ -45,6 +45,8 @@ _NON_NAMES: set[str] = {
     "sorry", "glad", "excited", "nervous", "scared", "worried", "confused",
     "a", "an", "the", "very", "so", "really", "quite", "pretty", "kind",
     "nice", "pleased", "looking", "working", "living", "coming", "getting",
+    "later", "tomorrow", "tonight", "again", "when", "if", "at", "on", "in", "after", "before", "as",
+    "by", "from", "that", "this", "maybe", "crazy", "what", "whatever", "anything", "now", "soon",
 }
 NAME_PATTERNS = [
     # Pattern 0: "my name is X" / "name's X" — most reliable, supports Unicode names
@@ -121,8 +123,8 @@ def build_graph(
             match = pattern.search(src)
             if match:
                 name = match.group(1).strip(".,!?")
-                # For "I'm X" pattern: reject common non-name words
-                if i == 2 and name.lower() in _NON_NAMES:
+                # Reject common non-name words ("I'm tired", "call me back")
+                if name.lower() in _NON_NAMES:
                     continue
                 memory_vault.remember_fact("user_name", name)
                 logger.info("Learned user name: %s", name)
