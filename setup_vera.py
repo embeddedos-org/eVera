@@ -146,36 +146,36 @@ def install_langgraph(pip):
             return True
 
     print("  ⚠ LangGraph failed — trying langchain only")
-    run(f"{pip} install langchain-core>=0.1.0")
+    run(f'{pip} install "langchain-core>=0.1.0"')
     return False
 
 
 def install_memory(pip):
     """Install memory dependencies (FAISS, sentence-transformers)."""
     print("\n📦 Installing memory dependencies...")
-    run(f"{pip} install faiss-cpu>=1.7.0")
-    run(f"{pip} install sentence-transformers>=2.0.0")
+    run(f'{pip} install "faiss-cpu>=1.7.0"')
+    run(f'{pip} install "sentence-transformers>=2.0.0"')
 
 
 def install_search(pip):
     """Install web search dependencies."""
     print("\n📦 Installing search dependencies...")
-    run(f"{pip} install duckduckgo-search>=5.0")
-    run(f"{pip} install beautifulsoup4>=4.12.0")
+    run(f'{pip} install "duckduckgo-search>=5.0"')
+    run(f'{pip} install "beautifulsoup4>=4.12.0"')
 
 
 def install_trading(pip):
     """Install stock trading dependencies."""
     print("\n📦 Installing trading dependencies...")
-    run(f"{pip} install yfinance>=0.2.30")
+    run(f'{pip} install "yfinance>=0.2.30"')
     # Optional broker APIs
-    run(f"{pip} install alpaca-trade-api>=3.0")
+    run(f'{pip} install "alpaca-trade-api>=3.0"')
 
 
 def install_browser(pip):
     """Install browser automation dependencies."""
     print("\n📦 Installing browser automation...")
-    result = run(f"{pip} install playwright>=1.40.0")
+    result = run(f'{pip} install "playwright>=1.40.0"')
     if result and result.returncode == 0:
         print("  Installing Chromium browser...")
         venv_python = (
@@ -187,7 +187,7 @@ def install_browser(pip):
 def install_dev(pip):
     """Install development dependencies."""
     print("\n📦 Installing dev dependencies...")
-    run(f"{pip} install pytest>=8.0 pytest-asyncio>=0.23 pytest-cov>=4.0 ruff>=0.3")
+    run(f'{pip} install "pytest>=8.0" "pytest-asyncio>=0.23" "pytest-cov>=4.0" "ruff>=0.3"')
 
 
 def create_env_file():
