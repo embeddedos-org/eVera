@@ -40,11 +40,20 @@ class TranslateTool(Tool):
             try:
                 import httpx
 
+                source = kw.get("source", "en")
+                if source == "auto":
+                    source = "Autodetect"  # MyMemory's name for it
                 async with httpx.AsyncClient(timeout=10) as c:
                     r = await c.get(
-                        f"https://api.mymemory.translated.net/get?q={kw.get('text', '')}&langpair={kw.get('source', 'en')}|{kw.get('target', 'es')}"
+                        "https://api.mymemory.translated.net/get",
+                        params={"q": kw.get("text", ""), "langpair": f"{source}|{kw.get('target', 'es')}"},
                     )
-                return {"status": "success", "translated": r.json()["responseData"]["translatedText"]}
+                data = r.json()
+                translated = data["responseData"]["translatedText"]
+                # Errors come with HTTP 200 and the message as "translatedText".
+                if str(data.get("responseStatus", 200)) != "200":
+                    return {"status": "error", "message": f"Translation failed: {translated}"}
+                return {"status": "success", "translated": translated}
             except Exception as e:
                 return {"status": "error", "message": str(e)}
         except Exception as e:
