@@ -108,11 +108,27 @@ class ExportPDFTool(Tool):
         )
 
     async def execute(self, **kw: Any) -> dict[str, Any]:
+        import shutil
         import subprocess
+        import tempfile
+        from pathlib import Path
 
         try:
-            subprocess.run(["libreoffice", "--headless", "--convert-to", "pdf", kw["input"]], capture_output=True)
-            return {"status": "success", "output": kw.get("output", kw["input"].replace(".pptx", ".pdf"))}
+            src = Path(kw["input"])
+            out = kw.get("output") or str(src.with_suffix(".pdf"))
+            with tempfile.TemporaryDirectory() as tmp:
+                # LibreOffice only takes a target folder, and can exit with 0 without writing anything
+                result = subprocess.run(
+                    ["libreoffice", "--headless", "--convert-to", "pdf", "--outdir", tmp, str(src)],
+                    capture_output=True,
+                    text=True,
+                )
+                made = Path(tmp) / f"{src.stem}.pdf"
+                if result.returncode != 0 or not made.exists():
+                    reason = (result.stderr or result.stdout or "").strip()[:500]
+                    return {"status": "error", "message": f"PDF export failed: {reason or 'no PDF was written'}"}
+                shutil.move(str(made), out)
+            return {"status": "success", "output": out}
         except Exception as e:
             return {"status": "error", "message": str(e)}
 
