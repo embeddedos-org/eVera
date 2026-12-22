@@ -76,7 +76,7 @@
     // --- Operating Mode ---
     var currentOperatingMode = localStorage.getItem("vera_operating_mode") || "lan";
 
-    function applyOperatingMode(mode) {
+    function showOperatingMode(mode) {
         currentOperatingMode = mode;
         localStorage.setItem("vera_operating_mode", mode);
         if (dom.operatingModeSelector) {
@@ -88,6 +88,10 @@
             dom.zoneBadge.setAttribute("data-zone", mode);
             dom.zoneBadge.querySelector(".zone-label").textContent = mode.toUpperCase();
         }
+    }
+
+    function applyOperatingMode(mode) {
+        showOperatingMode(mode);
         fetch("/mode", {
             method: "POST",
             headers: {"Content-Type": "application/json"},
@@ -103,7 +107,12 @@
                 applyOperatingMode(btn.dataset.mode);
             });
         });
-        applyOperatingMode(currentOperatingMode);
+        // Show the mode the server is in; only a click changes it.
+        showOperatingMode(currentOperatingMode);
+        fetch("/mode")
+            .then(function(r) { return r.json(); })
+            .then(function(status) { if (status.mode) showOperatingMode(status.mode); })
+            .catch(function(e) { console.warn("[Mode] Failed to read mode:", e); });
     }
 
     // --- Load available models ---
