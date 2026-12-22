@@ -245,8 +245,14 @@ export class VeraWebSocket {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
     }
-    this.ws?.close(1000, 'User disconnect');
-    this.ws = null;
+    if (this.ws) {
+      // The close event arrives later. Its handler would reconnect, and stop
+      // the ping of a socket opened in the meantime.
+      this.ws.onclose = null;
+      this.ws.close(1000, 'User disconnect');
+      this.ws = null;
+      this.onConnection?.(false);
+    }
   }
 
   get isConnected(): boolean {
