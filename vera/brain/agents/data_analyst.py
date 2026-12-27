@@ -36,7 +36,7 @@ class LoadDataTool(Tool):
             if fp.endswith(".csv"):
                 df = pd.read_csv(fp)
             elif fp.endswith((".xlsx", ".xls")):
-                df = pd.read_excel(fp)
+                df = pd.read_excel(fp, sheet_name=kw.get("sheet_name") or 0)
             elif fp.endswith(".json"):
                 df = pd.read_json(fp)
             elif fp.endswith(".parquet"):
