@@ -389,6 +389,8 @@ var VeraAgentsView = (function () {
             constellationAnimId = requestAnimationFrame(drawFrame);
         }
 
+        // Every agent event renders again: stop the previous loop first.
+        if (constellationAnimId) cancelAnimationFrame(constellationAnimId);
         drawFrame();
     }
 
