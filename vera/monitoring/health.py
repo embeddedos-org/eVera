@@ -42,7 +42,7 @@ def deep_health_check(brain: Any) -> dict[str, Any]:
             "active_loops": active_loops,
             "total_loops": total_loops,
         }
-        if active_loops == 0 and total_loops > 0:
+        if active_loops == 0 and total_loops > 0 and overall == "healthy":
             overall = "degraded"
     except Exception as e:
         checks["scheduler"] = {"status": "error", "error": str(e)}
@@ -58,7 +58,8 @@ def deep_health_check(brain: Any) -> dict[str, Any]:
         }
     except Exception as e:
         checks["event_bus"] = {"status": "error", "error": str(e)}
-        overall = "degraded"
+        if overall == "healthy":
+            overall = "degraded"
 
     # Provider check
     try:
@@ -85,7 +86,8 @@ def deep_health_check(brain: Any) -> dict[str, Any]:
         }
     except Exception as e:
         checks["providers"] = {"status": "error", "error": str(e)}
-        overall = "degraded"
+        if overall == "healthy":
+            overall = "degraded"
 
     return {
         "status": overall,
