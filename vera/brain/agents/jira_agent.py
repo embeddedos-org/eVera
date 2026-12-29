@@ -63,6 +63,37 @@ async def _jira_request(method: str, endpoint: str, **kwargs) -> dict[str, Any]:
         return {"status": "error", "message": str(e)}
 
 
+# Inline ADF nodes: their text runs on within the paragraph or heading.
+_ADF_INLINE = {"text", "hardBreak", "mention", "emoji", "date", "status", "inlineCard"}
+
+
+def _adf_to_text(node: Any) -> str:
+    """Return the plain text of a rich-text field.
+
+    REST API v3 returns ``description`` as an Atlassian Document Format
+    (ADF) tree, not a string. Inline nodes are joined as they are; block
+    nodes (paragraphs, list items, headings, ...) go on lines of their own.
+    A plain string (API v2, Jira Server) is returned unchanged.
+    """
+    if node is None:
+        return ""
+    if isinstance(node, str):
+        return node
+    if not isinstance(node, dict):
+        return ""
+    kind = node.get("type")
+    if kind == "text":
+        return str(node.get("text", ""))
+    if kind == "hardBreak":
+        return "\n"
+    if kind in _ADF_INLINE:
+        return str((node.get("attrs") or {}).get("text", ""))
+    children = node.get("content") or []
+    if any(isinstance(c, dict) and c.get("type") in _ADF_INLINE for c in children):
+        return "".join(_adf_to_text(c) for c in children)
+    return "\n".join(t for t in (_adf_to_text(c) for c in children) if t)
+
+
 def _format_issue(issue: dict) -> dict[str, Any]:
     """Extract readable fields from a Jira issue."""
     fields = issue.get("fields", {})
@@ -76,7 +107,7 @@ def _format_issue(issue: dict) -> dict[str, Any]:
         "reporter": (fields.get("reporter") or {}).get("displayName", ""),
         "created": fields.get("created", ""),
         "updated": fields.get("updated", ""),
-        "description": (fields.get("description") or "")[:500],
+        "description": _adf_to_text(fields.get("description"))[:500],
         "labels": fields.get("labels", []),
     }
 
