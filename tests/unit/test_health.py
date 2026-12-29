@@ -4,18 +4,16 @@ Covers vera/monitoring/health.py — deep_health_check(), previously at
 0% coverage with no dedicated unit test file. The function duck-types
 its ``brain`` argument, so the tests drive it with small local stubs
 (no real brain, no I/O, no optional-dependency chain) and pin its
-actual semantics, including three asymmetries in how component
-failures combine into the overall status:
+actual semantics, including how component failures combine into the
+overall status:
 
 - a zero-task scheduler reports its check as "degraded" but does NOT
   downgrade the overall status (the downgrade is guarded by
   total > 0);
 - a provider-manager exception downgrades the overall status only to
   "degraded", unlike vault/scheduler exceptions ("unhealthy");
-- the event-bus and provider exception paths assign overall =
-  "degraded" unconditionally, so either one firing after a vault
-  failure overwrites "unhealthy" back to "degraded". Pinned as-is;
-  changing it is a behaviour fix, not a coverage change.
+- the worst status wins: a check that only degrades the overall status
+  never lifts it back from "unhealthy" to "degraded".
 """
 
 from __future__ import annotations
@@ -172,6 +170,13 @@ class TestScheduler:
         }
         assert result["status"] == "degraded"
 
+    def test_all_tasks_done_keeps_unhealthy(self):
+        brain = _brain(vault=_Vault(raises=True), scheduler=_Scheduler([_Task(True), _Task(True)]))
+        result = deep_health_check(brain)
+        assert result["checks"]["memory_vault"]["status"] == "error"
+        assert result["checks"]["scheduler"]["status"] == "degraded"
+        assert result["status"] == "unhealthy"
+
     def test_mixed_tasks_are_ok(self):
         brain = _brain(scheduler=_Scheduler([_Task(True), _Task(False)]))
         result = deep_health_check(brain)
@@ -199,13 +204,11 @@ class TestEventBus:
         assert result["checks"]["event_bus"]["status"] == "error"
         assert result["status"] == "degraded"
 
-    def test_event_bus_failure_overwrites_unhealthy(self, broken_event_bus):
-        # Pinned quirk: the event-bus except path assigns "degraded"
-        # unconditionally, overwriting a vault failure's "unhealthy".
+    def test_event_bus_failure_keeps_unhealthy(self, broken_event_bus):
         result = deep_health_check(_brain(vault=_Vault(raises=True)))
         assert result["checks"]["memory_vault"]["status"] == "error"
         assert result["checks"]["event_bus"]["status"] == "error"
-        assert result["status"] == "degraded"
+        assert result["status"] == "unhealthy"
 
 
 class TestProviders:
@@ -240,12 +243,10 @@ class TestProviders:
         assert result["checks"]["providers"]["status"] == "error"
         assert result["status"] == "degraded"
 
-    def test_provider_failure_overwrites_unhealthy(self):
-        # Pinned quirk: the provider except path also assigns "degraded"
-        # unconditionally, overwriting a vault failure's "unhealthy".
+    def test_provider_failure_keeps_unhealthy(self):
         result = deep_health_check(
             _brain(vault=_Vault(raises=True), provider_manager=_RaisingProviderManager())
         )
         assert result["checks"]["memory_vault"]["status"] == "error"
         assert result["checks"]["providers"]["status"] == "error"
-        assert result["status"] == "degraded"
+        assert result["status"] == "unhealthy"
