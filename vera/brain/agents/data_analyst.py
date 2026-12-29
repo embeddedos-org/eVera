@@ -15,6 +15,24 @@ from vera.providers.models import ModelTier
 logger = logging.getLogger(__name__)
 
 
+def _read_table(fp: str, default: str = "excel") -> Any:
+    """Read a data file in any format that load_data accepts.
+
+    A file with any other extension is read as *default*, "excel" or "csv".
+    """
+    import pandas as pd
+
+    if fp.endswith(".csv"):
+        return pd.read_csv(fp)
+    if fp.endswith(".json"):
+        return pd.read_json(fp)
+    if fp.endswith(".parquet"):
+        return pd.read_parquet(fp)
+    if fp.endswith((".xlsx", ".xls")) or default == "excel":
+        return pd.read_excel(fp)
+    return pd.read_csv(fp)
+
+
 class LoadDataTool(Tool):
     """Load data from CSV/Excel/JSON/Parquet."""
 
@@ -74,9 +92,8 @@ class AnalyzeDataTool(Tool):
         fp, at, col = kw.get("file_path", ""), kw.get("analysis_type", "describe"), kw.get("column", "")
         try:
             import numpy as np
-            import pandas as pd
 
-            df = pd.read_csv(fp) if fp.endswith(".csv") else pd.read_excel(fp)
+            df = _read_table(fp)
             if at == "describe":
                 return {"status": "success", "stats": df.describe().to_dict()}
             elif at == "correlation":
@@ -133,14 +150,13 @@ class VisualizeTool(Tool):
         )
         out = kw.get("output", "chart.png")
         try:
-            import pandas as pd
             import matplotlib
 
             matplotlib.use("Agg")
             import matplotlib.pyplot as plt
             import seaborn as sns
 
-            df = pd.read_csv(fp) if fp.endswith(".csv") else pd.read_excel(fp)
+            df = _read_table(fp)
             fig, ax = plt.subplots(figsize=(12, 8))
             sns.set_theme(style="whitegrid")
             if ct == "bar":
@@ -189,9 +205,7 @@ class CleanDataTool(Tool):
     async def execute(self, **kw: Any) -> dict[str, Any]:
         fp, action, col = kw.get("file_path", ""), kw.get("action", "drop_na"), kw.get("column", "")
         try:
-            import pandas as pd
-
-            df = pd.read_csv(fp) if fp.endswith(".csv") else pd.read_excel(fp)
+            df = _read_table(fp)
             orig = df.shape
             if action == "drop_na":
                 df = df.dropna(subset=[col] if col else None)
@@ -231,11 +245,10 @@ class TrainModelTool(Tool):
         fp, target, mt = kw.get("file_path", ""), kw.get("target_column", ""), kw.get("model_type", "random_forest")
         try:
             import numpy as np
-            import pandas as pd
             from sklearn.metrics import accuracy_score, mean_squared_error, r2_score
             from sklearn.model_selection import train_test_split
 
-            df = pd.read_csv(fp)
+            df = _read_table(fp, default="csv")
             X = df.drop(columns=[target]).select_dtypes(include=[np.number])
             y = df[target]
             Xtr, Xte, ytr, yte = train_test_split(X, y, test_size=kw.get("test_size", 0.2), random_state=42)
@@ -317,7 +330,7 @@ class PivotTableTool(Tool):
             import pandas as pd
 
             fp = kw["file_path"]
-            df = pd.read_csv(fp) if fp.endswith(".csv") else pd.read_excel(fp)
+            df = _read_table(fp)
             pivot = pd.pivot_table(
                 df,
                 index=kw.get("index"),
