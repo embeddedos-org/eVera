@@ -11,7 +11,6 @@ import os
 import sys
 import tempfile
 import threading
-import time
 import types
 from pathlib import Path
 
@@ -27,9 +26,11 @@ class FakePlayer:
 
     def __init__(self, cmd: list[str]) -> None:
         self.cmd = cmd
+        self.waited_for = threading.Event()
         self.finished = threading.Event()
 
     def wait(self, timeout: float | None = None) -> int:
+        self.waited_for.set()
         self.finished.wait(10)
         return 0
 
@@ -117,9 +118,13 @@ async def test_file_is_kept_while_the_player_runs(system, temp_dir, edge_tts, pl
     files = _mp3_files(temp_dir)
     assert len(files) == 1
     assert files[0].read_bytes() == AUDIO
-    assert any(str(files[0]) in arg for arg in players.started[0].cmd)
-    # Give a too-early cleanup the chance to show itself.
-    time.sleep(0.05)
+    player = players.started[0]
+    if system == "Windows":  # the path is part of a PowerShell command
+        assert f'"{files[0]}"' in player.cmd[-1]
+    else:
+        assert player.cmd[-1] == str(files[0])
+    # The cleanup is now waiting for the player and has not deleted the file.
+    assert player.waited_for.wait(5)
     assert _mp3_files(temp_dir) == files
 
 
