@@ -11,6 +11,8 @@ const VeraListener = (function () {
     };
 
     const WAKE_WORDS = ["hey vera", "vera", "hey buddy"];
+    // "vera" has to stand alone: it is also inside "several", "average" and "overall".
+    const WAKE_PATTERN = /hey vera|hey buddy|(?:^|[^\p{Script=Latin}])vera(?!\p{Script=Latin})/u;
     const WAKE_TIMEOUT_MS = 10000;
 
     let _mode = MODE.PUSH;
@@ -168,20 +170,18 @@ const VeraListener = (function () {
             // Check interim results for wake word
             for (let i = 0; i < latest.length; i++) {
                 const text = latest[i].transcript.toLowerCase().trim();
-                for (const ww of WAKE_WORDS) {
-                    if (text.includes(ww)) {
-                        _wakeDetected = true;
-                        if (_onWakeWord) _onWakeWord();
+                if (WAKE_PATTERN.test(text)) {
+                    _wakeDetected = true;
+                    if (_onWakeWord) _onWakeWord();
+                    _emitState();
+
+                    // Start timeout — go back to idle if no command
+                    _wakeTimer = setTimeout(() => {
+                        _wakeDetected = false;
                         _emitState();
+                    }, WAKE_TIMEOUT_MS);
 
-                        // Start timeout — go back to idle if no command
-                        _wakeTimer = setTimeout(() => {
-                            _wakeDetected = false;
-                            _emitState();
-                        }, WAKE_TIMEOUT_MS);
-
-                        return;
-                    }
+                    return;
                 }
             }
             // Show interim text for wake mode
