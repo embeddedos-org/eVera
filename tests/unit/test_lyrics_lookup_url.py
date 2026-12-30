@@ -74,12 +74,13 @@ async def test_other_names_ask_for_the_same_address_as_before(
     asked = _install(monkeypatch, path)
     result = await LyricsLookupTool().execute(artist=artist, song=song)
     assert asked == [path]
-    assert result["lyrics"] == "la la la"
+    assert result == {"status": "success", "lyrics": "la la la"}
 
 
 @pytest.mark.asyncio
 async def test_unknown_song_is_reported_as_not_found(monkeypatch: pytest.MonkeyPatch) -> None:
     _install(monkeypatch)
     result = await LyricsLookupTool().execute(artist="AC/DC", song="No Such Song")
+    assert result["status"] == "success"
     assert "lyrics" not in result
     assert "not found" in result["message"]
