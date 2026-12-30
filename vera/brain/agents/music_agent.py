@@ -142,10 +142,20 @@ class LyricsLookupTool(Tool):
 
     async def execute(self, **kw: Any) -> dict[str, Any]:
         try:
+            from urllib.parse import quote, unquote
+
             import httpx
 
+            def segment(name: Any) -> str:
+                """Write *name* as one path segment, so "AC/DC" or "#1 Crush" does not change the address."""
+                # unquote first: a name that arrives already escaped must not be escaped twice.
+                text = quote(unquote(str(name)), safe="!$&'()*+,;=:@")
+                # quote leaves dots alone, but httpx drops a segment that is only "." or "..".
+                return text.replace(".", "%2E") if text in (".", "..") else text
+
+            artist, song = segment(kw.get("artist", "")), segment(kw.get("song", ""))
             async with httpx.AsyncClient(timeout=10) as c:
-                r = await c.get(f"https://api.lyrics.ovh/v1/{kw.get('artist', '')}/{kw.get('song', '')}")
+                r = await c.get(f"https://api.lyrics.ovh/v1/{artist}/{song}")
                 if r.status_code == 200:
                     return {"status": "success", "lyrics": r.json().get("lyrics", "")[:2000]}
             return {"status": "success", "message": "Lyrics not found via API"}
