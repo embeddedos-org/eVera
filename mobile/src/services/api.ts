@@ -103,7 +103,9 @@ export async function fetchHealth(config: ServerConfig): Promise<boolean> {
     const url = `${buildBaseUrl(config, 'http')}/health`;
     const res = await fetch(url, { method: 'GET', headers: getHeaders(config) });
     const data = await res.json();
-    return data.status === 'ok';
+    // The server reports 'healthy', 'degraded' or 'unhealthy'. In all three
+    // cases it can be reached, which is what callers want to know.
+    return res.ok && typeof data.status === 'string';
   } catch {
     return false;
   }
