@@ -39,6 +39,7 @@ MOOD_RESPONSES = {
     "excited": "That's awesome energy! 🔥 What's got you so pumped? Tell me everything!",
     "angry": "I get it, frustration is real 😤 Want to vent? Or should I distract you with something fun?",
 }
+MOOD_RESPONSES["unhappy"] = MOOD_RESPONSES["sad"]
 
 
 class CompanionAgent(BaseAgent):
@@ -117,7 +118,7 @@ class CompanionAgent(BaseAgent):
         # Mood check
         if intent == "mood" or "feeling" in transcript or "how am i" in transcript:
             for mood, response in MOOD_RESPONSES.items():
-                if mood in transcript:
+                if re.search(rf"\b{mood}\b", transcript):
                     return response
             return f"How are you feeling{name_greeting}? I'm here to listen, buddy! 😊"
 
