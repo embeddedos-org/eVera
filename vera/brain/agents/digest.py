@@ -250,19 +250,27 @@ class GenerateDigestTool(Tool):
                 xml = resp.text
 
             items = []
-            entries = re.findall(r"<item>(.*?)</item>", xml, re.S)
+            # Atom and RSS 1.0 put attributes on these tags: <title type="html">.
+            entries = re.findall(r"<item(?:\s[^>]*)?>(.*?)</item>", xml, re.S)
             if not entries:
-                entries = re.findall(r"<entry>(.*?)</entry>", xml, re.S)
+                entries = re.findall(r"<entry(?:\s[^>]*)?>(.*?)</entry>", xml, re.S)
 
             for entry in entries[:max_items]:
-                title = re.search(r"<title>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</title>", entry, re.S)
+                title = re.search(r"<title(?:\s[^>]*)?>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</title>", entry, re.S)
                 link = re.search(r"<link[^>]*(?:href=[\"']([^\"']*)[\"']|>(.*?)</link>)", entry, re.S)
                 desc = re.search(
-                    r"<(?:description|summary)>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</(?:description|summary)>", entry, re.S
+                    r"<(?:description|summary)(?:\s[^>]*)?>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</(?:description|summary)>",
+                    entry,
+                    re.S,
                 )
 
+                # An Atom entry may list comment or self links before the article.
+                alternate = re.search(r"<link(?=\s[^>]*rel=[\"']alternate[\"'])[^>]*href=[\"']([^\"']*)[\"']", entry)
+
                 item_url = ""
-                if link:
+                if alternate:
+                    item_url = alternate.group(1)
+                elif link:
                     item_url = link.group(1) or link.group(2) or ""
 
                 items.append(
