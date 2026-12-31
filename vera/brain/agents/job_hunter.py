@@ -695,16 +695,16 @@ class SetPreferencesTool(Tool):
 
         updated = {}
         if titles := kwargs.get("target_titles"):
-            settings.job_hunter.target_titles = [t.strip() for t in titles.split(",")]
+            settings.job_hunter.target_titles = [t.strip() for t in titles.split(",") if t.strip()]
             updated["target_titles"] = settings.job_hunter.target_titles
         if locations := kwargs.get("target_locations"):
-            settings.job_hunter.target_locations = [loc.strip() for loc in locations.split(",")]
+            settings.job_hunter.target_locations = [loc.strip() for loc in locations.split(",") if loc.strip()]
             updated["target_locations"] = settings.job_hunter.target_locations
         if salary := kwargs.get("min_salary"):
             settings.job_hunter.min_salary = int(salary)
             updated["min_salary"] = settings.job_hunter.min_salary
         if excluded := kwargs.get("excluded_companies"):
-            settings.job_hunter.excluded_companies = [c.strip() for c in excluded.split(",")]
+            settings.job_hunter.excluded_companies = [c.strip() for c in excluded.split(",") if c.strip()]
             updated["excluded_companies"] = settings.job_hunter.excluded_companies
 
         if not updated:
