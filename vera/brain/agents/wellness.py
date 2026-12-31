@@ -58,23 +58,23 @@ def _today_key() -> str:
     return datetime.now().strftime("%Y-%m-%d")
 
 
-def _update_daily_stats(data: dict) -> None:
-    """Recalculate today's stats from session and break logs."""
-    today = _today_key()
-    today_sessions = [s for s in data.get("sessions", []) if s.get("start", "").startswith(today)]
-    today_breaks = [b for b in data.get("breaks", []) if b.get("start", "").startswith(today)]
-    today_energy = [e for e in data.get("energy_logs", []) if e.get("timestamp", "").startswith(today)]
+def _update_daily_stats(data: dict, day: str | None = None) -> None:
+    """Recalculate the stats of one day (default: today) from session and break logs."""
+    day = day or _today_key()
+    day_sessions = [s for s in data.get("sessions", []) if s.get("start", "").startswith(day)]
+    day_breaks = [b for b in data.get("breaks", []) if b.get("start", "").startswith(day)]
+    day_energy = [e for e in data.get("energy_logs", []) if e.get("timestamp", "").startswith(day)]
 
-    focus_min = sum(s.get("duration_min", 0) for s in today_sessions if s.get("end"))
-    break_min = sum(b.get("duration_min", 0) for b in today_breaks)
-    energy_levels = [e.get("level", 3) for e in today_energy]
+    focus_min = sum(s.get("duration_min", 0) for s in day_sessions if s.get("end"))
+    break_min = sum(b.get("duration_min", 0) for b in day_breaks)
+    energy_levels = [e.get("level", 3) for e in day_energy]
     avg_energy = sum(energy_levels) / len(energy_levels) if energy_levels else 0
 
-    data.setdefault("daily_stats", {})[today] = {
+    data.setdefault("daily_stats", {})[day] = {
         "focus_min": focus_min,
         "break_min": break_min,
-        "sessions": len(today_sessions),
-        "breaks": len(today_breaks),
+        "sessions": len(day_sessions),
+        "breaks": len(day_breaks),
         "avg_energy": round(avg_energy, 1),
     }
 
@@ -156,8 +156,10 @@ class TakeBreakTool(Tool):
         now = datetime.now()
 
         # End any active focus session
+        ended_days = set()
         for session in data.get("sessions", []):
             if not session.get("end"):
+                ended_days.add(session["start"][:10])
                 session["end"] = now.isoformat()
                 start = datetime.fromisoformat(session["start"])
                 session["duration_min"] = round((now - start).total_seconds() / 60, 1)
@@ -171,6 +173,9 @@ class TakeBreakTool(Tool):
         }
 
         data.setdefault("breaks", []).append(break_entry)
+        # A session counts for the day it started on, which can be yesterday.
+        for day in ended_days - {_today_key()}:
+            _update_daily_stats(data, day)
         _update_daily_stats(data)
         _save_wellness(data)
 
