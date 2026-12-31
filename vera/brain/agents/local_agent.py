@@ -459,6 +459,9 @@ class CalendarTool(Tool):
 
             elif action == "delete":
                 title = kw.get("title", "")
+                if not title.strip():
+                    # "" is a substring of every title, so an empty filter would delete every event.
+                    return {"status": "error", "message": "title is required to delete an event"}
                 before = len(events)
                 events = [e for e in events if title.lower() not in e.get("title", "").lower()]
                 cal_path.write_text(json.dumps(events, indent=2))
@@ -551,6 +554,9 @@ class ContactsTool(Tool):
 
             elif action == "delete":
                 name = kw.get("name", "")
+                if not name.strip():
+                    # "" is a substring of every name, so an empty filter would delete every contact.
+                    return {"status": "error", "message": "name is required to delete a contact"}
                 before = len(contacts)
                 contacts = [c for c in contacts if name.lower() not in c.get("name", "").lower()]
                 contacts_path.write_text(json.dumps(contacts, indent=2))
@@ -619,6 +625,9 @@ class ReminderTool(Tool):
 
             elif action == "delete":
                 message = kw.get("message", "")
+                if not message.strip():
+                    # "" is a substring of every message, so an empty filter would delete every reminder.
+                    return {"status": "error", "message": "message is required to delete a reminder"}
                 before = len(reminders)
                 reminders = [r for r in reminders if message.lower() not in r.get("message", "").lower()]
                 reminders_path.write_text(json.dumps(reminders, indent=2))
