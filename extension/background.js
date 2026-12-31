@@ -40,13 +40,17 @@ chrome.runtime.onInstalled.addListener(() => {
         title: "Fix Grammar",
         contexts: ["selection"],
     });
+});
 
-    // Load saved server URL
+// Chrome stops this worker when it is idle and starts it again on the next
+// event, so load the saved server URL and connect on every start.
+const configLoaded = new Promise((resolve) => {
     chrome.storage.sync.get(["serverUrl"], (result) => {
         if (result.serverUrl) {
             serverUrl = result.serverUrl;
         }
         connectWebSocket();
+        resolve();
     });
 });
 
@@ -130,6 +134,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
         // Open side panel
         chrome.sidePanel.open({ tabId: tab.id });
     } else {
+        await configLoaded;
         // Use REST endpoint
         try {
             const response = await fetch(`${serverUrl}/extension/${action}`, {
@@ -159,7 +164,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 // --- Message Handlers ---
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.type === "get-status") {
-        sendResponse({ connected, serverUrl });
+        configLoaded.then(() => sendResponse({ connected, serverUrl }));
         return true;
     }
 
