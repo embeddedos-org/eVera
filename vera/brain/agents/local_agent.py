@@ -326,6 +326,13 @@ class NotesTool(Tool):
                     title = f"Note_{int(time.time())}"
                 note_id = title.lower().replace(" ", "_").replace("/", "-")[:50]
                 note_path = notes_dir / f"{note_id}.json"
+                if note_path.exists():
+                    # Ids are cut to 50 characters, so this can be a different title.
+                    existing = json.loads(note_path.read_text())["title"]
+                    return {
+                        "status": "error",
+                        "message": f"Note '{existing}' already exists. Update it, or use a different title.",
+                    }
                 note = {
                     "id": note_id, "title": title, "content": content,
                     "tags": tags, "created": time.time(), "updated": time.time(),
