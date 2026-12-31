@@ -5,7 +5,12 @@
  * eVera's Python backend communicates with this bridge via HTTP.
  *
  * Install: npm install whatsapp-web.js qrcode-terminal express
- * Run:     node whatsapp_bridge.js
+ * Run:     VERA_WHATSAPP_BRIDGE_SECRET=<secret> node whatsapp_bridge.js
+ *
+ * Incoming messages are forwarded to eVera's POST /webhook/whatsapp with the
+ * shared secret in X-Evera-Bridge-Secret. Set the same
+ * VERA_WHATSAPP_BRIDGE_SECRET for the eVera server, and list the numbers
+ * allowed to talk to eVera in VERA_WHATSAPP_ALLOWED_SENDERS there.
  *
  * On first run, scan the QR code with your WhatsApp mobile app.
  * After that, the session is saved and auto-reconnects.
@@ -16,7 +21,8 @@ const qrcode = require("qrcode-terminal");
 const express = require("express");
 
 const PORT = process.env.WWEBJS_PORT || 8766;
-const EVERA_CALLBACK_URL = process.env.EVERA_URL || "http://localhost:8765";
+const EVERA_CALLBACK_URL = process.env.EVERA_URL || "http://localhost:8000";
+const BRIDGE_SECRET = process.env.VERA_WHATSAPP_BRIDGE_SECRET || "";
 
 const app = express();
 app.use(express.json());
@@ -64,6 +70,7 @@ client.on("disconnected", (reason) => {
 
 client.on("message", async (msg) => {
   if (msg.fromMe) return; // ignore own messages
+  if (!BRIDGE_SECRET) return; // eVera refuses unauthenticated messages; see the startup warning
   const from = msg.from.replace("@c.us", "");
   const body = msg.body;
   const hasMedia = msg.hasMedia;
@@ -81,17 +88,24 @@ client.on("message", async (msg) => {
       timestamp: Date.now(),
     };
 
-    const resp = await fetch(`${EVERA_CALLBACK_URL}/webhooks/whatsapp`, {
+    const resp = await fetch(`${EVERA_CALLBACK_URL}/webhook/whatsapp`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "X-Evera-Bridge-Secret": BRIDGE_SECRET,
+      },
       body: JSON.stringify(payload),
     });
 
-    if (resp.ok) {
-      const data = await resp.json();
-      if (data.reply) {
-        await msg.reply(data.reply);
-      }
+    if (!resp.ok) {
+      console.error(`[WhatsApp Bridge] eVera returned HTTP ${resp.status}`);
+      return;
+    }
+    const data = await resp.json();
+    if (data.error) {
+      console.error(`[WhatsApp Bridge] eVera refused the message: ${data.error}`);
+    } else if (data.reply) {
+      await msg.reply(data.reply);
     }
   } catch (err) {
     console.error("[WhatsApp Bridge] Failed to forward to eVera:", err.message);
@@ -181,5 +195,10 @@ app.get("/chats", async (req, res) => {
 app.listen(PORT, () => {
   console.log(`[WhatsApp Bridge] HTTP API listening on port ${PORT}`);
   console.log(`[WhatsApp Bridge] Forwarding messages to ${EVERA_CALLBACK_URL}`);
+  if (!BRIDGE_SECRET) {
+    console.warn(
+      "[WhatsApp Bridge] VERA_WHATSAPP_BRIDGE_SECRET is not set: incoming messages will not be forwarded"
+    );
+  }
   client.initialize();
 });

@@ -7,6 +7,8 @@ Setup:
 - Slack: Create a Slack App, set VERA_SLACK_BOT_TOKEN and VERA_SLACK_SIGNING_SECRET
 - Discord: Create a Discord Bot, set VERA_DISCORD_BOT_TOKEN
 - Telegram: Create via @BotFather, set VERA_TELEGRAM_BOT_TOKEN
+- WhatsApp: run vera/messaging/whatsapp_bridge.js, set VERA_WHATSAPP_BRIDGE_SECRET
+  (same value for the bridge and the server) and VERA_WHATSAPP_ALLOWED_SENDERS
 """
 
 from __future__ import annotations
@@ -25,6 +27,8 @@ SLACK_BOT_TOKEN = os.getenv("VERA_SLACK_BOT_TOKEN", "")
 SLACK_SIGNING_SECRET = os.getenv("VERA_SLACK_SIGNING_SECRET", "")
 DISCORD_BOT_TOKEN = os.getenv("VERA_DISCORD_BOT_TOKEN", "")
 TELEGRAM_BOT_TOKEN = os.getenv("VERA_TELEGRAM_BOT_TOKEN", "")
+WHATSAPP_BRIDGE_SECRET = os.getenv("VERA_WHATSAPP_BRIDGE_SECRET", "")
+WHATSAPP_ALLOWED_SENDERS = os.getenv("VERA_WHATSAPP_ALLOWED_SENDERS", "")
 
 
 # ============================================================
@@ -308,6 +312,54 @@ async def send_telegram_message(chat_id: int | str, message: str) -> bool:
     except Exception as e:
         logger.warning("Telegram send failed: %s", e)
         return False
+
+
+# ============================================================
+# WHATSAPP (local whatsapp-web.js bridge)
+# ============================================================
+
+
+def _phone_digits(number: str) -> str:
+    """'+1 (555) 010-0100' -> '15550100100'; '' for anything that is not a phone number."""
+    digits = "".join(ch for ch in number if ch.isdigit())
+    if not digits or any(ch.isalpha() for ch in number):
+        return ""
+    return digits
+
+
+def _whatsapp_sender_allowed(sender: str) -> bool:
+    allowed = {_phone_digits(n) for n in WHATSAPP_ALLOWED_SENDERS.split(",")} - {""}
+    sender_digits = _phone_digits(sender)
+    return bool(sender_digits) and sender_digits in allowed
+
+
+async def handle_whatsapp_bridge_message(body: dict, headers: dict, brain: Any) -> dict:
+    """Handle a message forwarded by the local whatsapp-web.js bridge.
+
+    The bridge relays every message sent to the user's own WhatsApp account,
+    from any contact, so this fails closed: nothing reaches the brain unless
+    the shared bridge secret matches and the sender is on the allowlist.
+    The reply is returned to the bridge, which sends it.
+    """
+    if not WHATSAPP_BRIDGE_SECRET:
+        logger.warning("WhatsApp bridge message refused: VERA_WHATSAPP_BRIDGE_SECRET is not set")
+        return {"error": "WhatsApp bridge is not configured"}
+
+    supplied = headers.get("x-evera-bridge-secret", "")
+    if not hmac.compare_digest(supplied.encode(), WHATSAPP_BRIDGE_SECRET.encode()):
+        return {"error": "Invalid bridge secret"}
+
+    sender = str(body.get("from", ""))
+    text = str(body.get("message", "")).strip()
+    if not _whatsapp_sender_allowed(sender):
+        # Ignored without a reply, so unknown contacts get no answer from Vera.
+        logger.info("WhatsApp message from a sender not in VERA_WHATSAPP_ALLOWED_SENDERS ignored")
+        return {"status": "ignored"}
+    if not text:
+        return {"status": "ignored"}
+
+    result = await brain.process(text, session_id=f"whatsapp-{_phone_digits(sender)}")
+    return {"status": "ok", "reply": result.response}
 
 
 # ============================================================

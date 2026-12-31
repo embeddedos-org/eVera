@@ -302,7 +302,7 @@ def create_app(brain: VeraBrain | None = None) -> FastAPI:
             logger.exception("TradingView webhook error: %s", e)
             return {"status": "error", "message": str(e)}
 
-    # --- Messaging webhooks (Slack, Discord, Telegram) ---
+    # --- Messaging webhooks (Slack, Discord, Telegram, WhatsApp) ---
 
     @app.post("/webhook/slack")
     async def slack_webhook(request: Request):
@@ -334,6 +334,15 @@ def create_app(brain: VeraBrain | None = None) -> FastAPI:
         from vera.messaging import handle_telegram_update
 
         return await handle_telegram_update(body, brain_instance)
+
+    @app.post("/webhook/whatsapp")
+    async def whatsapp_webhook(request: Request):
+        """Messages relayed by the local whatsapp-web.js bridge (vera/messaging/whatsapp_bridge.js)."""
+        body = await request.json()
+        headers = dict(request.headers)
+        from vera.messaging import handle_whatsapp_bridge_message
+
+        return await handle_whatsapp_bridge_message(body, headers, brain_instance)
 
     # --- Crew / Multi-agent endpoint ---
 
