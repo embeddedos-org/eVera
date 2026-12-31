@@ -28,12 +28,16 @@ class SQLiteTool(Tool):
         )
 
     async def execute(self, **kw: Any) -> dict[str, Any]:
+        conn = None
         try:
             conn = sqlite3.connect(kw.get("database", "data/vera.db"))
             conn.row_factory = sqlite3.Row
             cur = conn.execute(kw["query"])
-            if kw["query"].strip().upper().startswith("SELECT"):
+            # Any statement that yields rows (SELECT, WITH, PRAGMA, EXPLAIN,
+            # ... RETURNING) has a description; checking the SQL prefix missed all but SELECT.
+            if cur.description is not None:
                 rows = [dict(r) for r in cur.fetchall()[:100]]
+                conn.commit()  # INSERT/UPDATE ... RETURNING also lands here and must be kept
                 return {
                     "status": "success",
                     "rows": rows,
@@ -45,7 +49,8 @@ class SQLiteTool(Tool):
         except Exception as e:
             return {"status": "error", "message": str(e)}
         finally:
-            conn.close()
+            if conn is not None:
+                conn.close()
 
 
 class DatabaseInfoTool(Tool):
