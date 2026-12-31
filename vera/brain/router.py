@@ -456,11 +456,6 @@ KEYWORD_PATTERNS: list[tuple[re.Pattern, str, str]] = [
         "open_app",
     ),
     (
-        re.compile(r"\b(?:open|launch|start|run)\s+\w+(?:\s+\w+)?\s*(?:app|application|program|document)?\b", re.I),
-        "operator",
-        "open_app",
-    ),
-    (
         re.compile(r"\b(?:take\s+a?\s*screenshot|screen\s*cap(?:ture)?|print\s*screen)\b", re.I),
         "operator",
         "screenshot",
@@ -717,6 +712,12 @@ KEYWORD_PATTERNS: list[tuple[re.Pattern, str, str]] = [
     (re.compile(r"\bcomplete\s+(?:the\s+)?work\b", re.I), "work_pilot", "complete_work_item"),
     # Git — PR creation
     (re.compile(r"\b(?:create|open|make)\s+(?:a\s+)?(?:pr|pull\s+request)\b", re.I), "git", "git_create_pr"),
+    # Operator — any other "open/start/run X". Matches almost anything, so it must stay last.
+    (
+        re.compile(r"\b(?:open|launch|start|run)\s+\w+(?:\s+\w+)?\s*(?:app|application|program|document)?\b", re.I),
+        "operator",
+        "open_app",
+    ),
 ]
 
 CLASSIFICATION_PROMPT = """You are an intent classifier. Given the user's message, classify it into exactly one intent and agent.
