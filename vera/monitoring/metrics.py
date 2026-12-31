@@ -12,7 +12,7 @@ from collections import defaultdict, deque
 from dataclasses import dataclass
 from typing import Any
 
-# Most recent requests kept for the windowed error rate (bounds memory).
+# Most recent requests and LLM calls kept for the windowed rates (bounds memory).
 _REQUEST_LOG_MAXLEN = 10_000
 
 
@@ -63,8 +63,10 @@ class MetricsCollector:
         self._scheduler_streak: dict[str, int] = defaultdict(int)
         self._agents: dict[str, _Counter] = defaultdict(_Counter)
         self._recent_errors: deque[_ErrorEntry] = deque(maxlen=100)
-        # (monotonic time, is_5xx) per request, for get_request_error_rate()
-        self._request_log: deque[tuple[float, bool]] = deque(maxlen=_REQUEST_LOG_MAXLEN)
+        # (monotonic time, is_5xx, latency_ms) per request, for the windowed queries
+        self._request_log: deque[tuple[float, bool, float]] = deque(maxlen=_REQUEST_LOG_MAXLEN)
+        # (monotonic time, is_error) per LLM call, for get_llm_error_rate()
+        self._llm_log: deque[tuple[float, bool]] = deque(maxlen=_REQUEST_LOG_MAXLEN)
 
     # --- Recording methods ---
 
@@ -72,7 +74,7 @@ class MetricsCollector:
         with self._lock:
             key = (method, path, status_code)
             self._requests[key].record(latency_ms, error=(status_code >= 500))
-            self._request_log.append((time.monotonic(), status_code >= 500))
+            self._request_log.append((time.monotonic(), status_code >= 500, latency_ms))
             if status_code >= 500:
                 self._recent_errors.append(_ErrorEntry(time.time(), f"HTTP {status_code} {method} {path}"))
 
@@ -89,6 +91,7 @@ class MetricsCollector:
             key = (provider, model, tier)
             self._llm[key].record(latency_ms, error=error)
             self._llm_tokens[key] += tokens
+            self._llm_log.append((time.monotonic(), error))
             if error:
                 self._recent_errors.append(_ErrorEntry(time.time(), f"LLM error: {provider}/{model}"))
 
@@ -141,20 +144,28 @@ class MetricsCollector:
         """
         with self._lock:
             cutoff = time.monotonic() - window_seconds
-            recent = [is_error for ts, is_error in self._request_log if ts >= cutoff]
+            recent = [is_error for ts, is_error, _ in self._request_log if ts >= cutoff]
             return sum(recent) / len(recent) if recent else 0.0
 
-    def get_llm_error_rate(self) -> float:
-        with self._lock:
-            total = sum(c.count for c in self._llm.values())
-            errors = sum(c.errors for c in self._llm.values())
-            return errors / total if total else 0.0
+    def get_llm_error_rate(self, window_seconds: float = 300.0) -> float:
+        """Calculate the error rate over the LLM calls of the last ``window_seconds``.
 
-    def get_avg_request_latency(self) -> float:
+        Returns 0.0 when no call falls inside the window.
+        """
         with self._lock:
-            total_count = sum(c.count for c in self._requests.values())
-            total_latency = sum(c.total for c in self._requests.values())
-            return total_latency / total_count if total_count else 0.0
+            cutoff = time.monotonic() - window_seconds
+            recent = [is_error for ts, is_error in self._llm_log if ts >= cutoff]
+            return sum(recent) / len(recent) if recent else 0.0
+
+    def get_avg_request_latency(self, window_seconds: float = 300.0) -> float:
+        """Calculate the average latency (ms) over the requests of the last ``window_seconds``.
+
+        Returns 0.0 when no request falls inside the window.
+        """
+        with self._lock:
+            cutoff = time.monotonic() - window_seconds
+            recent = [latency_ms for ts, _, latency_ms in self._request_log if ts >= cutoff]
+            return sum(recent) / len(recent) if recent else 0.0
 
     def get_scheduler_consecutive_failures(self, loop_name: str) -> int:
         """Return how many runs of a scheduler loop have failed in a row.
@@ -177,3 +188,4 @@ class MetricsCollector:
             self._agents.clear()
             self._recent_errors.clear()
             self._request_log.clear()
+            self._llm_log.clear()
