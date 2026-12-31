@@ -39,7 +39,12 @@ async def _ha_request(method: str, endpoint: str, data: dict | None = None) -> d
         return resp.json() if resp.text else {}
 
 
-# --- Local simulation fallback ---
+def _ha_error(error: Exception) -> dict[str, Any]:
+    """Result for a failed request. Simulated state must not stand in for a real device."""
+    return {"status": "error", "message": f"Home Assistant request failed: {error}", "source": "home_assistant"}
+
+
+# --- Local simulation, used when Home Assistant is not configured ---
 
 
 def _load_home_state() -> dict:
@@ -95,9 +100,10 @@ class ControlLightTool(Tool):
                     await _ha_request("POST", "services/light/turn_on", service_data)
                 return {"status": "success", "room": room, "action": action, "source": "home_assistant"}
             except Exception as e:
-                logger.warning("HA light control failed: %s — using simulation", e)
+                logger.warning("HA light control failed: %s", e)
+                return _ha_error(e)
 
-        # Local simulation fallback
+        # Local simulation
         home = _load_home_state()
         if room not in home["lights"]:
             home["lights"][room] = {"on": False, "brightness": 100}
@@ -149,7 +155,8 @@ class SetThermostatTool(Tool):
                     )
                 return {"status": "success", "temperature": temp, "mode": mode, "source": "home_assistant"}
             except Exception as e:
-                logger.warning("HA thermostat failed: %s — using simulation", e)
+                logger.warning("HA thermostat failed: %s", e)
+                return _ha_error(e)
 
         home = _load_home_state()
         home["thermostat"]["temperature"] = temp
@@ -180,7 +187,8 @@ class LockDoorTool(Tool):
                 await _ha_request("POST", f"services/lock/{service}", {"entity_id": entity_id})
                 return {"status": "success", "door": door, "action": action, "source": "home_assistant"}
             except Exception as e:
-                logger.warning("HA lock failed: %s — using simulation", e)
+                logger.warning("HA lock failed: %s", e)
+                return _ha_error(e)
 
         home = _load_home_state()
         home["doors"][door] = "locked" if action == "lock" else "unlocked"
@@ -214,7 +222,8 @@ class CheckSecurityTool(Tool):
                     "source": "home_assistant",
                 }
             except Exception as e:
-                logger.warning("HA security check failed: %s — using simulation", e)
+                logger.warning("HA security check failed: %s", e)
+                return _ha_error(e)
 
         home = _load_home_state()
         return {
@@ -255,7 +264,8 @@ class PlayMediaTool(Tool):
                 )
                 return {"status": "success", "playing": media, "device": device, "source": "home_assistant"}
             except Exception as e:
-                logger.warning("HA media play failed: %s — using simulation", e)
+                logger.warning("HA media play failed: %s", e)
+                return _ha_error(e)
 
         return {
             "status": "success",
@@ -295,6 +305,7 @@ class GetDevicesTool(Tool):
                 return {"status": "success", "devices": devices, "count": len(devices), "source": "home_assistant"}
             except Exception as e:
                 logger.warning("HA device list failed: %s", e)
+                return _ha_error(e)
 
         home = _load_home_state()
         devices = []
