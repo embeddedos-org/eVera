@@ -14,7 +14,7 @@ import os
 import sys
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings
 
 
@@ -74,12 +74,21 @@ class LLMSettings(BaseSettings):
     groq_api_key: str | None = Field(None, description="Groq API key")
     together_api_key: str | None = Field(None, description="Together AI API key")
     perplexity_api_key: str | None = Field(None, description="Perplexity API key")
-    fallback_order: list[str] = Field(
+    # "| str" keeps pydantic-settings from rejecting a value that is not JSON
+    # before the validator below can split it.
+    fallback_order: list[str] | str = Field(
         default=["ollama", "openai", "gemini"],
-        description="Provider fallback order",
+        description="Provider fallback order (comma-separated or JSON array)",
     )
 
     model_config = {"env_prefix": "VERA_LLM_"}
+
+    @field_validator("fallback_order", mode="before")
+    @classmethod
+    def _split_fallback_order(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [name.strip() for name in value.split(",") if name.strip()]
+        return value
 
 
 class VoiceSettings(BaseSettings):
