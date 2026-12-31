@@ -14,6 +14,33 @@ from vera.providers.models import ModelTier
 logger = logging.getLogger(__name__)
 
 
+def _load_events(directory: Path) -> list[tuple[datetime, dict[str, Any]]]:
+    """All stored events with the day each one (first) takes place."""
+    events: list[tuple[datetime, dict[str, Any]]] = []
+    for fp in sorted(directory.glob("*.json")):
+        try:
+            first_day = datetime.strptime(fp.stem, "%Y-%m-%d")
+        except ValueError:
+            continue
+        events.extend((first_day, e) for e in json.loads(fp.read_text()))
+    return events
+
+
+def _events_on(events: list[tuple[datetime, dict[str, Any]]], day: datetime) -> list[dict[str, Any]]:
+    """The events that fall on a day, including repeats of recurring ones."""
+    found = []
+    for first_day, event in events:
+        recurrence = str(event.get("recurrence") or "none").lower()
+        repeats = day > first_day and (
+            recurrence == "daily"
+            or (recurrence == "weekly" and day.weekday() == first_day.weekday())
+            or (recurrence == "monthly" and day.day == first_day.day)
+        )
+        if day == first_day or repeats:
+            found.append({**event, "date": day.strftime("%Y-%m-%d")})
+    return found
+
+
 class CreateEventTool(Tool):
     def __init__(self):
         super().__init__(
@@ -66,12 +93,11 @@ class ViewCalendarTool(Tool):
             return {"status": "success", "events": []}
         start = datetime.strptime(kw.get("start_date", datetime.now().strftime("%Y-%m-%d")), "%Y-%m-%d")
         end = datetime.strptime(kw.get("end_date", (start + timedelta(days=7)).strftime("%Y-%m-%d")), "%Y-%m-%d")
+        stored = _load_events(cd)
         all_events = []
         d = start
         while d <= end:
-            fp = cd / f"{d.strftime('%Y-%m-%d')}.json"
-            if fp.exists():
-                all_events.extend([{**e, "date": d.strftime("%Y-%m-%d")} for e in json.loads(fp.read_text())])
+            all_events.extend(_events_on(stored, d))
             d += timedelta(days=1)
         return {
             "status": "success",
@@ -127,10 +153,13 @@ class AvailabilityTool(Tool):
         if window_end == window_start:
             window_end += 1  # "am I free at 10:00?": a one-minute window
 
-        fp = Path("data/calendar") / f"{kw.get('date', '')}.json"
-        if not fp.exists():
+        try:
+            day = datetime.strptime(str(kw.get("date", "")).strip(), "%Y-%m-%d")
+        except ValueError:
+            return {"status": "error", "message": "date must be YYYY-MM-DD"}
+        events = _events_on(_load_events(Path("data/calendar")), day)
+        if not events:
             return {"status": "success", "available": True}
-        events = json.loads(fp.read_text())
 
         # An event conflicts when it overlaps the window, not only when it
         # starts inside it: a 09:00 meeting of 120 minutes blocks 10:00-10:30.
