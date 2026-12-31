@@ -732,6 +732,9 @@ class RunJobScanTool(Tool):
         if not settings.job_hunter.target_titles and not query:
             return {"status": "error", "message": "No target titles or query configured — set preferences first"}
 
+        if not _load_profile():
+            return {"status": "error", "message": "No job profile configured — use update_profile first"}
+
         daily_count = _today_application_count()
         max_daily = settings.job_hunter.max_daily_applications
         if daily_count >= max_daily:
@@ -778,6 +781,11 @@ class RunJobScanTool(Tool):
                 job_title=title,
                 company=job.get("company", ""),
             )
+            if eval_result.get("status") == "error":
+                # No verdict on this job (e.g. the LLM is down). Logging it would hide it from later scans.
+                failed += 1
+                continue
+
             score = eval_result.get("score", 0)
             recommendation = eval_result.get("recommendation", "skip")
 
