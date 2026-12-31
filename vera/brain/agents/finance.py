@@ -123,10 +123,13 @@ class CheckBalancesTool(Tool):
                     }
                 )
 
+            # For credit and loan accounts Plaid gives the amount owed as a
+            # positive balance, so it counts against the total.
+            total = sum(-(a["balance"] or 0) if a["type"] in ("credit", "loan") else a["balance"] or 0 for a in accounts)
             return {
                 "status": "success",
                 "accounts": accounts,
-                "total_balance": sum(a["balance"] or 0 for a in accounts),
+                "total_balance": round(total, 2),
             }
         except ImportError:
             return {"status": "error", "message": "plaid-python not installed. Run: pip install plaid-python"}
