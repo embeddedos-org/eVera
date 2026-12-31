@@ -492,7 +492,7 @@ def _parse_date(date_str: str) -> str:
             return datetime.datetime.strptime(date_str, fmt).date().isoformat()
         except ValueError:
             pass
-    return today.isoformat()
+    raise ValueError(f"Could not read the date '{date_str}'. Use YYYY-MM-DD, 'today', 'tomorrow' or 'next <weekday>'")
 
 
 # ---------------------------------------------------------------------------
