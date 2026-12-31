@@ -170,11 +170,22 @@ class VulnScanTool(Tool):
     async def execute(self, **kw: Any) -> dict[str, Any]:
         import subprocess
 
+        cmd = ["pip-audit"]
+        if kw.get("requirements_file"):
+            cmd += ["-r", kw["requirements_file"]]
         try:
-            r = subprocess.run(["pip", "audit"], capture_output=True, text=True)
-            return {"status": "success" if r.returncode == 0 else "warning", "output": r.stdout[:3000]}
-        except Exception:
+            r = subprocess.run(cmd, capture_output=True, text=True)
+            # pip-audit exits with 1 both for findings (listed on stdout) and for errors (stderr only)
+            if r.returncode != 0 and not r.stdout.strip():
+                return {"status": "error", "message": r.stderr.strip()[-1000:] or "pip-audit failed"}
+            return {
+                "status": "success" if r.returncode == 0 else "warning",
+                "output": (r.stdout.strip() or r.stderr.strip())[:3000],
+            }
+        except FileNotFoundError:
             return {"status": "error", "message": "pip install pip-audit"}
+        except Exception as e:
+            return {"status": "error", "message": str(e)}
 
 
 class DNSLookupTool(Tool):
