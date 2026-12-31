@@ -25,7 +25,6 @@ dependencies = [
     "pydantic-settings>=2.0",
     "python-dotenv>=1.2.4",
     "litellm>=1.113.2,<1.114.0",
-    "langchain>=1.5.2",
     "langchain-core>=0.2.0",
     "langgraph>=0.2.0",
     "sentence-transformers>=2.2",
