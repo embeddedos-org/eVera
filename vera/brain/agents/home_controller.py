@@ -10,26 +10,35 @@ from typing import Any
 
 from vera.brain.agents.base import BaseAgent, Tool
 from vera.providers.models import ModelTier
+from vera.utils.env_writer import read_env_value
 
 logger = logging.getLogger(__name__)
 
 DATA_DIR = Path(__file__).resolve().parent.parent.parent.parent / "data"
 
-# Home Assistant config from env
-HA_URL = os.getenv("VERA_HA_URL", "").rstrip("/")  # e.g. http://homeassistant.local:8123
-HA_TOKEN = os.getenv("VERA_HA_TOKEN", "")
+
+def _ha_config() -> tuple[str, str]:
+    """Return the Home Assistant URL and token.
+
+    The process environment wins, then .env, which is where the setup wizard saves
+    them. Read on every call so that a finished setup applies without a restart.
+    """
+    url = os.getenv("VERA_HA_URL") or read_env_value("VERA_HA_URL") or ""  # e.g. http://homeassistant.local:8123
+    token = os.getenv("VERA_HA_TOKEN") or read_env_value("VERA_HA_TOKEN") or ""
+    return url.rstrip("/"), token
 
 
 def _ha_available() -> bool:
-    return bool(HA_URL and HA_TOKEN)
+    return all(_ha_config())
 
 
 async def _ha_request(method: str, endpoint: str, data: dict | None = None) -> dict:
     """Make a request to the Home Assistant REST API."""
     import httpx
 
-    url = f"{HA_URL}/api/{endpoint}"
-    headers = {"Authorization": f"Bearer {HA_TOKEN}", "Content-Type": "application/json"}
+    ha_url, ha_token = _ha_config()
+    url = f"{ha_url}/api/{endpoint}"
+    headers = {"Authorization": f"Bearer {ha_token}", "Content-Type": "application/json"}
     async with httpx.AsyncClient(timeout=10) as client:
         if method == "GET":
             resp = await client.get(url, headers=headers)
