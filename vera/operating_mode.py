@@ -50,7 +50,7 @@ MODE_DESCRIPTIONS: dict[OperatingMode, dict[str, Any]] = {
             "companion", "computer_use", "coder", "writer", "planner",
             "life_manager", "wellness", "calendar", "diagram", "data_analyst",
             "language_tutor", "music", "operator", "pdf", "spreadsheet",
-            "translation", "education", "git",
+            "translation", "education", "git", "local", "codebase_indexer",
         ],
         "agents_blocked": [
             "browser", "researcher", "finance", "income", "shopping",
@@ -73,7 +73,8 @@ MODE_DESCRIPTIONS: dict[OperatingMode, dict[str, Any]] = {
             "life_manager", "wellness", "calendar", "diagram", "data_analyst",
             "language_tutor", "music", "operator", "pdf", "spreadsheet",
             "translation", "education", "git", "network", "devops",
-            "database", "automation", "cybersecurity",
+            "database", "automation", "cybersecurity", "local", "lan",
+            "codebase_indexer",
         ],
         "agents_blocked": [
             "browser", "researcher", "finance", "income", "shopping",
