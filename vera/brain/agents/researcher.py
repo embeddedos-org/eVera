@@ -154,9 +154,11 @@ class FindPapersTool(Tool):
         try:
             import httpx
 
-            url = f"http://export.arxiv.org/api/query?search_query=all:{quote_plus(topic)}&max_results={max_results}"
+            url = f"https://export.arxiv.org/api/query?search_query=all:{quote_plus(topic)}&max_results={max_results}"
             async with httpx.AsyncClient(timeout=15) as client:
                 resp = await client.get(url)
+                # A redirect or rate-limit page has no entries and would read as "no papers"
+                resp.raise_for_status()
                 xml = resp.text
 
             papers = []
