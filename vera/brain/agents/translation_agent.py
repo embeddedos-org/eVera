@@ -11,6 +11,10 @@ from vera.providers.models import ModelTier
 logger = logging.getLogger(__name__)
 
 
+# ISO codes that Google Translate (deep-translator) knows by another name.
+GOOGLE_CODES = {"zh": "zh-CN", "he": "iw"}
+
+
 class TranslateTool(Tool):
     def __init__(self):
         super().__init__(
@@ -27,9 +31,11 @@ class TranslateTool(Tool):
         try:
             from deep_translator import GoogleTranslator
 
-            translated = GoogleTranslator(source=kw.get("source", "auto"), target=kw.get("target", "en")).translate(
-                kw.get("text", "")
-            )
+            source = kw.get("source", "auto")
+            target = kw.get("target", "en")
+            translated = GoogleTranslator(
+                source=GOOGLE_CODES.get(source, source), target=GOOGLE_CODES.get(target, target)
+            ).translate(kw.get("text", ""))
             return {
                 "status": "success",
                 "original": kw.get("text", ""),
