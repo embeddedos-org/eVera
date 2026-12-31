@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import re
+import threading
 from collections.abc import AsyncIterator
 from typing import Any, Protocol, runtime_checkable
 
@@ -115,6 +117,7 @@ class EdgeTTSEngine:
         tmp_path = tmp.name
         tmp.close()
 
+        proc: Any = None
         try:
             import edge_tts
 
@@ -127,17 +130,17 @@ class EdgeTTSEngine:
 
             system = platform.system()
             if system == "Windows":
-                subprocess.Popen(
+                proc = subprocess.Popen(
                     ["powershell", "-c", f'(New-Object Media.SoundPlayer "{tmp_path}").PlaySync()'],
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
                 )
             elif system == "Darwin":
-                subprocess.Popen(["afplay", tmp_path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                proc = subprocess.Popen(["afplay", tmp_path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             else:
                 for player in ["mpv", "ffplay", "aplay"]:
                     try:
-                        subprocess.Popen(
+                        proc = subprocess.Popen(
                             [player, "-nodisp", "-autoexit", tmp_path] if player == "ffplay" else [player, tmp_path],
                             stdout=subprocess.DEVNULL,
                             stderr=subprocess.DEVNULL,
@@ -149,6 +152,8 @@ class EdgeTTSEngine:
             logger.error("edge-tts not installed. Run: pip install edge-tts")
         except Exception as e:
             logger.error("EdgeTTS speak error: %s", e)
+        finally:
+            _remove_after_playback(tmp_path, proc)
 
     async def synthesize(self, text: str) -> AsyncIterator[bytes]:
         """Yield MP3 audio chunks as they arrive from edge-tts."""
@@ -224,6 +229,32 @@ class TextToSpeech:
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+
+def _remove_after_playback(path: str, proc: Any) -> None:
+    """Delete the temp audio file: once *proc* (the player) exits, or now if there is none.
+
+    Never raises: a file that cannot be removed is logged and left where it is.
+    """
+
+    def _remove() -> None:
+        if proc is not None:
+            proc.wait()
+        try:
+            os.unlink(path)
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            logger.warning("Could not delete temporary audio file %s: %s", path, e)
+
+    if proc is None:
+        _remove()
+        return
+    # speak() returns as soon as the player starts, so wait for it off the event loop.
+    try:
+        threading.Thread(target=_remove, name="tts-temp-cleanup", daemon=True).start()
+    except RuntimeError as e:
+        logger.warning("Could not start the cleanup of temporary audio file %s: %s", path, e)
 
 
 def _split_sentences(text: str) -> list[str]:
