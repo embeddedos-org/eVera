@@ -18,7 +18,7 @@ langgraph>=0.2.0
 langchain-core>=0.2.0
 
 # Memory
-faiss-cpu>=1.7.0
+faiss-cpu>=1.16.1
 sentence-transformers>=2.0.0
 
 # Security
