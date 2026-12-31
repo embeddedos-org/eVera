@@ -82,6 +82,8 @@ class ControlLightTool(Tool):
         room = kwargs.get("room", "living_room").lower().replace(" ", "_")
         action = kwargs.get("action", "on").lower()
         brightness = kwargs.get("brightness", 100)
+        if action not in ("on", "off", "dim"):
+            return {"status": "error", "message": f"Unknown action: {action}. Use: on, off, dim"}
 
         if _ha_available():
             try:
@@ -172,6 +174,8 @@ class LockDoorTool(Tool):
     async def execute(self, **kwargs: Any) -> dict[str, Any]:
         door = kwargs.get("door", "front").lower()
         action = kwargs.get("action", "lock").lower()
+        if action not in ("lock", "unlock"):
+            return {"status": "error", "message": f"Unknown action: {action}. Use: lock, unlock"}
 
         if _ha_available():
             try:
