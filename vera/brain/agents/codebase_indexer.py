@@ -38,19 +38,29 @@ GITIGNORE_DEFAULTS = {
     "*.pyo",
     ".mypy_cache",
     ".pytest_cache",
-    "egg-info",
+    "*.egg-info",
     ".eggs",
 }
 
 
-def _should_ignore(path: Path, gitignore_patterns: set[str]) -> bool:
-    """Check if a path should be ignored based on gitignore patterns."""
-    name = path.name
+def _should_ignore(path: Path, gitignore_patterns: set[str], root: Path | None = None) -> bool:
+    """Check if a path should be ignored based on gitignore patterns.
+
+    Patterns are matched against whole path components below ``root``, so
+    "build" ignores ``build/`` but not ``builder.py``, nor a project that
+    itself lives under a directory called ``build``.
+    """
+    rel = path.relative_to(root) if root is not None else path
     for pattern in gitignore_patterns:
         if pattern.startswith("*."):
-            if name.endswith(pattern[1:]):
+            if any(part.endswith(pattern[1:]) for part in rel.parts):
                 return True
-        elif name == pattern or pattern in str(path):
+        elif "/" in pattern:
+            # As in git, a slash anchors the pattern to the project root
+            anchored = pattern.lstrip("/")
+            if anchored and f"{rel.as_posix()}/".startswith(f"{anchored}/"):
+                return True
+        elif pattern in rel.parts:
             return True
     return False
 
@@ -70,10 +80,18 @@ def _load_gitignore(project_path: Path) -> set[str]:
     return patterns
 
 
-def _build_tree(path: Path, max_depth: int = 4, _depth: int = 0, _ignore: set[str] | None = None) -> dict:
+def _build_tree(
+    path: Path,
+    max_depth: int = 4,
+    _depth: int = 0,
+    _ignore: set[str] | None = None,
+    _root: Path | None = None,
+) -> dict:
     """Build a recursive directory tree respecting .gitignore."""
     if _ignore is None:
         _ignore = _load_gitignore(path)
+    if _root is None:
+        _root = path
 
     result = {"name": path.name, "type": "directory", "children": []}
     if _depth >= max_depth:
@@ -86,10 +104,10 @@ def _build_tree(path: Path, max_depth: int = 4, _depth: int = 0, _ignore: set[st
         return result
 
     for entry in entries:
-        if _should_ignore(entry, _ignore):
+        if _should_ignore(entry, _ignore, _root):
             continue
         if entry.is_dir():
-            child = _build_tree(entry, max_depth, _depth + 1, _ignore)
+            child = _build_tree(entry, max_depth, _depth + 1, _ignore, _root)
             result["children"].append(child)
         else:
             result["children"].append({"name": entry.name, "type": "file", "size": entry.stat().st_size})
@@ -251,7 +269,7 @@ class IndexProjectTool(Tool):
                 break
             if not f.is_file() or f.suffix.lower() not in allowed_ext:
                 continue
-            if _should_ignore(f, ignore):
+            if _should_ignore(f, ignore, project_path):
                 continue
             rel = str(f.relative_to(project_path))
             defs = _extract_definitions(f)
@@ -431,7 +449,7 @@ class FindRelatedFilesTool(Tool):
         for f in project_path.rglob("*"):
             if not f.is_file() or f.suffix.lower() not in allowed_ext:
                 continue
-            if _should_ignore(f, ignore):
+            if _should_ignore(f, ignore, project_path):
                 continue
             if f.name == target_name:
                 continue

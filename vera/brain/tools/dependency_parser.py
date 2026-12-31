@@ -84,7 +84,7 @@ def _discover_files(root: Path, ignore: set[str], max_files: int) -> list[Path]:
             break
         if not f.is_file() or f.suffix.lower() not in allowed:
             continue
-        if _should_ignore(f, ignore):
+        if _should_ignore(f, ignore, root):
             continue
         results.append(f)
     return results
