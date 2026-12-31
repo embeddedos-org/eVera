@@ -375,6 +375,8 @@ class SmartHomeSetupTool(Tool):
                     resp = await client.get(f"{url}/api/")
                     # 401 means reachable but needs auth — that's fine
                     if resp.status_code in (200, 401):
+                        # The token step reads the URL back from .env.
+                        update_env_file("VERA_HA_URL", url)
                         return {
                             "status": "success",
                             "message": f"HA reachable at {url}. Next: create a long-lived access token at {url}/profile and provide it with step=token.",
