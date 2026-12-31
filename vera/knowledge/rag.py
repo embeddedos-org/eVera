@@ -63,6 +63,9 @@ class RAGPipeline:
         # Load existing data
         self._load_from_disk()
         self._loaded = True
+        if self._index.d != self._dimension:
+            self._rebuild_index()
+            self._save_to_disk()
 
     def _embed(self, texts: list[str]) -> np.ndarray:
         """Embed texts using OfflineEmbedder (Ollama → TF-IDF fallback)."""
@@ -102,10 +105,12 @@ class RAGPipeline:
         chunk_texts = [c.text for c in chunks]
         embeddings = self._embed(chunk_texts)
 
-        if self._index is not None:
-            self._index.add(embeddings)
-
         self._chunks.extend(chunks)
+        if self._index is not None:
+            if embeddings.shape[1] != self._index.d:
+                self._rebuild_index()  # includes the chunks added above
+            else:
+                self._index.add(embeddings)
 
         # Store document metadata
         self._documents[doc_id] = {
@@ -165,6 +170,8 @@ class RAGPipeline:
 
         # Embed query and search
         query_vec = self._embed([query])
+        if query_vec.shape[1] != self._index.d:
+            self._rebuild_index()
         k = min(top_k, self._index.ntotal)
         distances, indices = self._index.search(query_vec, k)
 
@@ -221,14 +228,18 @@ class RAGPipeline:
         }
 
     def _rebuild_index(self) -> None:
-        """Rebuild FAISS index from current chunks."""
+        """Rebuild FAISS index from current chunks.
+
+        Also needed when the embedding backend changes (Ollama to TF-IDF or
+        back): the vectors then have another size and cannot be compared.
+        """
         try:
             import faiss
 
+            embeddings = self._embed([c.text for c in self._chunks]) if self._chunks else None
+            self._dimension = self._embedder.get_sentence_embedding_dimension()
             self._index = faiss.IndexFlatL2(self._dimension)
-            if self._chunks:
-                texts = [c.text for c in self._chunks]
-                embeddings = self._embed(texts)
+            if embeddings is not None:
                 self._index.add(embeddings)
             logger.info("Rebuilt knowledge FAISS index with %d chunks", len(self._chunks))
         except Exception as e:

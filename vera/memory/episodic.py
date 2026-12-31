@@ -65,6 +65,8 @@ class EpisodicMemory:
 
             if self._index_path and self._index_path.exists():
                 self.load_from_disk(self._index_path)
+                if self._index.d != self._dimension:
+                    self._rebuild_index()
 
     def _embed(self, texts: list[str]) -> np.ndarray:
         self._ensure_loaded()
@@ -87,18 +89,25 @@ class EpisodicMemory:
 
         if self._index is not None:
             embedding = self._embed([text])
-            self._index.add(embedding)
+            if embedding.shape[1] != self._index.d:
+                self._rebuild_index()  # includes the event appended above
+            else:
+                self._index.add(embedding)
             logger.debug("Stored episodic event: %s (total: %d)", text[:50], len(self._events))
 
     def _rebuild_index(self) -> None:
-        """Rebuild FAISS index from current events."""
+        """Rebuild FAISS index from current events.
+
+        Also needed when the embedding backend changes (Ollama to TF-IDF or
+        back): the vectors then have another size and cannot be compared.
+        """
         try:
             import faiss
 
+            embeddings = self._embed([e.text for e in self._events]) if self._events else None
+            self._dimension = self._embedder.get_sentence_embedding_dimension()
             self._index = faiss.IndexFlatL2(self._dimension)
-            if self._events:
-                texts = [e.text for e in self._events]
-                embeddings = self._embed(texts)
+            if embeddings is not None:
                 self._index.add(embeddings)
             logger.info("Rebuilt FAISS index with %d events", len(self._events))
         except Exception as e:
@@ -110,6 +119,8 @@ class EpisodicMemory:
             return []
 
         query_vec = self._embed([query])
+        if query_vec.shape[1] != self._index.d:
+            self._rebuild_index()
         k = min(k, self._index.ntotal)
         distances, indices = self._index.search(query_vec, k)
 
