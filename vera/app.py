@@ -762,15 +762,16 @@ def create_app(brain: VeraBrain | None = None) -> FastAPI:
         """SSE endpoint streaming live events from the EventBus."""
 
         async def generate():
-            last_count = 0
+            last_event = None
             while True:
+                # The log is a bounded buffer, so its length stops growing. Find the
+                # last event sent; if it has been dropped, everything here is new.
                 events = brain_instance.get_event_log(limit=100)
-                if len(events) > last_count:
-                    new_events = events[last_count:]
-                    for event in new_events:
-                        data = json.dumps(event, default=str)
-                        yield f"data: {data}\n\n"
-                    last_count = len(events)
+                sent = next((i + 1 for i, event in enumerate(events) if event is last_event), 0)
+                for event in events[sent:]:
+                    data = json.dumps(event, default=str)
+                    yield f"data: {data}\n\n"
+                    last_event = event
                 await asyncio.sleep(0.5)
 
         return StreamingResponse(
