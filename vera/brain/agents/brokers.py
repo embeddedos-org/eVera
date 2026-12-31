@@ -245,13 +245,18 @@ class IBKRTradeTool(Tool):
         action = kwargs.get("action", "").lower()
         symbol = kwargs.get("symbol", "").upper()
         qty = kwargs.get("quantity", 0)
-        order_type = kwargs.get("order_type", "market").lower()
+        order_type = (kwargs.get("order_type") or "market").lower()
         limit_price = kwargs.get("limit_price")
 
         if action not in ("buy", "sell"):
             return {"status": "error", "message": "Action must be 'buy' or 'sell'"}
         if not symbol or qty <= 0:
             return {"status": "error", "message": "Symbol and positive quantity required"}
+        # Never fall back to a market order: it could fill at any price.
+        if order_type not in ("market", "limit"):
+            return {"status": "error", "message": f"Unsupported order type '{order_type}': use 'market' or 'limit'"}
+        if order_type == "limit" and not limit_price:
+            return {"status": "error", "message": "limit_price is required for a limit order"}
 
         try:
             from ib_insync import IB, LimitOrder, MarketOrder, Stock
@@ -263,7 +268,7 @@ class IBKRTradeTool(Tool):
                 contract = Stock(symbol, "SMART", "USD")
                 await ib.qualifyContractsAsync(contract)
 
-                if order_type == "limit" and limit_price:
+                if order_type == "limit":
                     order = LimitOrder(action.upper(), qty, limit_price)
                 else:
                     order = MarketOrder(action.upper(), qty)
