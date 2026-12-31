@@ -10,6 +10,7 @@ import json
 import logging
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import urljoin
 
 from vera.providers.manager import ProviderManager
 from vera.providers.models import ModelTier
@@ -104,7 +105,8 @@ class WebScraper:
                     pagination = await self._find_next_page(content_truncated)
                     if pagination.get("has_next"):
                         if pagination.get("next_url"):
-                            current_url = pagination["next_url"]
+                            # Links in the page are often relative ("?page=2")
+                            current_url = urljoin(page.url, pagination["next_url"])
                         elif pagination.get("next_selector"):
                             try:
                                 await page.click(pagination["next_selector"])
