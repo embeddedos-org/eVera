@@ -70,7 +70,7 @@ eVera/
 │   │   └── tts.py          # Text-to-speech
 │   ├── static/             # Web UI files
 │   ├── scheduler.py        # Proactive alerts
-│   ├── messaging.py        # Slack/Discord/Telegram
+│   ├── messaging/          # Slack/Discord/Telegram (__init__.py), WhatsApp (whatsapp.py, whatsapp_bridge.js)
 │   └── rbac.py             # User management
 ├── electron/
 │   ├── main.js             # Electron main process

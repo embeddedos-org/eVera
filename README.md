@@ -116,7 +116,7 @@ authentication and rate-limit settings (`vera/network_zones.py`, `config.py`).
 - **Voice loop** on the host (`--mode cli`): microphone, VAD, STT
   (faster-whisper), brain, TTS (`vera/perception/`, `vera/action/`). Needs the
   `voice` extra.
-- **Messaging** (`vera/messaging.py`, `vera/messaging/`):
+- **Messaging** (`vera/messaging/`):
   - Slack, Discord and Telegram webhook handlers.
   - WhatsApp, either through a local `whatsapp-web.js` bridge or through Twilio.
 - **VS Code extension** (`vscode-extension/`):
