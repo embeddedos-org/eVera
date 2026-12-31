@@ -288,9 +288,22 @@ class BaseAgent(abc.ABC):
                             }
                         )
 
-                    # Add assistant message with tool calls for context
-                    if result.content:
-                        messages.append({"role": "assistant", "content": result.content})
+                    # Tool results are only valid after the assistant message that
+                    # requested them, matched by tool call id
+                    messages.append(
+                        {
+                            "role": "assistant",
+                            "content": result.content or None,
+                            "tool_calls": [
+                                {
+                                    "id": tc.id,
+                                    "type": "function",
+                                    "function": {"name": tc.name, "arguments": json.dumps(tc.arguments, default=str)},
+                                }
+                                for tc in result.tool_calls
+                            ],
+                        }
+                    )
                     # Add tool results
                     messages.extend(tool_outputs)
                     continue
