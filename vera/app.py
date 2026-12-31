@@ -462,7 +462,7 @@ def create_app(brain: VeraBrain | None = None) -> FastAPI:
         model = brain_instance.provider_manager.select_model(task_type)
         if model:
             return {
-                "model_name": model.model_name,
+                "model_name": model.id,
                 "provider": model.provider,
                 "description": model.description,
                 "tier": model.tier.name,
