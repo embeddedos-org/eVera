@@ -11,11 +11,12 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import uuid
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote_plus
+from urllib.parse import quote_plus, urlparse
 
 from vera.brain.agents.base import BaseAgent, Tool
 from vera.providers.models import ModelTier
@@ -713,6 +714,25 @@ class SetPreferencesTool(Tool):
         return {"status": "success", "updated": updated}
 
 
+def _excluded_company_in(title: str, url: str) -> str:
+    """Return the excluded company named in a search hit, or "".
+
+    Hits have no company field; job boards put the name in the title ("Developer
+    at Acme") or the URL path (jobs.lever.co/acme/...). The host is left out, since
+    it names the board.
+    """
+    from config import settings
+
+    def words(text: str) -> str:
+        return " " + " ".join(re.findall(r"[^\W_]+", text.lower())) + " "
+
+    text = words(f"{title} {urlparse(url).path}")
+    for company in settings.job_hunter.excluded_companies:
+        if company.strip() and words(company) in text:
+            return company
+    return ""
+
+
 class RunJobScanTool(Tool):
     """Execute a full scan: search → evaluate → apply cycle."""
 
@@ -766,6 +786,7 @@ class RunJobScanTool(Tool):
 
             url = job.get("url", "")
             title = job.get("title", "")
+            company = job.get("company", "") or _excluded_company_in(title, url)
 
             # Step 2: Read full posting
             reader = ReadJobPostingTool()
@@ -776,7 +797,7 @@ class RunJobScanTool(Tool):
             eval_result = await evaluate.execute(
                 job_description=desc,
                 job_title=title,
-                company=job.get("company", ""),
+                company=company,
             )
             score = eval_result.get("score", 0)
             recommendation = eval_result.get("recommendation", "skip")
@@ -788,7 +809,7 @@ class RunJobScanTool(Tool):
                     {
                         "id": str(uuid.uuid4()),
                         "title": title,
-                        "company": job.get("company", ""),
+                        "company": company,
                         "url": url,
                         "source": "scan",
                         "status": "skipped",
