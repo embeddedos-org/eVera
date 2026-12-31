@@ -120,6 +120,8 @@ class ProactiveScheduler:
 
     async def _check_reminders(self) -> None:
         """Fire any reminders that are due."""
+        await self._check_offline_reminders()
+
         reminders_path = DATA_DIR / "reminders.json"
         if not reminders_path.exists():
             return
@@ -154,6 +156,35 @@ class ProactiveScheduler:
 
         if fired:
             reminders_path.write_text(json.dumps(reminders, indent=2, default=str))
+
+    async def _check_offline_reminders(self) -> None:
+        """Fire due reminders set by the offline agent, which keeps its own file and format."""
+        from vera.brain.agents import local_agent
+
+        reminders_path = local_agent._DATA_DIR / "reminders.json"
+        if not reminders_path.exists():
+            return
+
+        try:
+            reminders = json.loads(reminders_path.read_text())
+        except (OSError, json.JSONDecodeError):
+            return
+
+        now = time.time()
+        due = [r for r in reminders if not r.get("fired") and r["trigger_ts"] <= now]
+        for reminder in due:
+            await self._notify(
+                {
+                    "type": "reminder",
+                    "message": f"⏰ Reminder: {reminder['message']}",
+                    "mood": "excited",
+                    "data": reminder,
+                }
+            )
+            reminder["fired"] = True
+
+        if due:
+            reminders_path.write_text(json.dumps(reminders, indent=2))
 
     # --- Calendar checker ---
 
