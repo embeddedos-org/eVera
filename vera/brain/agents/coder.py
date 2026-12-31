@@ -206,12 +206,21 @@ class EditFileTool(Tool):
             return {"status": "error", "message": f"File not found: {path}"}
 
         try:
-            content = path.read_text(encoding="utf-8")
+            # newline="" keeps the file's line endings; the default would rewrite every line
+            with path.open(encoding="utf-8", newline="") as f:
+                content = f.read()
+            if "\r\n" in content:
+                # read_file shows CRLF files with "\n", so old_text usually arrives that way
+                crlf_old = old_text.replace("\r\n", "\n").replace("\n", "\r\n")
+                if crlf_old in content:
+                    old_text = crlf_old
+                    new_text = new_text.replace("\r\n", "\n").replace("\n", "\r\n")
             if old_text not in content:
                 return {"status": "error", "message": "old_text not found in file"}
 
             new_content = content.replace(old_text, new_text, 1)
-            path.write_text(new_content, encoding="utf-8")
+            with path.open("w", encoding="utf-8", newline="") as f:
+                f.write(new_content)
             return {"status": "success", "path": str(path), "replaced": True}
         except Exception as e:
             return {"status": "error", "message": str(e)}
