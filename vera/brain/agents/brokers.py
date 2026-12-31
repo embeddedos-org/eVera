@@ -6,6 +6,7 @@ Install: pip install alpaca-trade-api ib_insync
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import platform
@@ -269,7 +270,8 @@ class IBKRTradeTool(Tool):
                     order = MarketOrder(action.upper(), qty)
 
                 trade = ib.placeOrder(contract, order)
-                await ib.sleep(2)
+                # Not ib.sleep(): that is a blocking call and raises inside a running event loop.
+                await asyncio.sleep(2)
 
                 trade_data = {
                     "action": action,
