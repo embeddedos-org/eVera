@@ -171,10 +171,14 @@ def create_app(brain: VeraBrain | None = None) -> FastAPI:
     async def metrics_middleware(request: Request, call_next):
         """Record request latency and status for all HTTP requests."""
         t0 = time.monotonic()
-        response = await call_next(request)
-        latency_ms = (time.monotonic() - t0) * 1000
-        metrics.record_request(request.method, request.url.path, response.status_code, latency_ms)
-        return response
+        status_code = 500  # what the client gets if the handler raises
+        try:
+            response = await call_next(request)
+            status_code = response.status_code
+            return response
+        finally:
+            latency_ms = (time.monotonic() - t0) * 1000
+            metrics.record_request(request.method, request.url.path, status_code, latency_ms)
 
     # --- Network Zone middleware (replaces simple API key check) ---
 
