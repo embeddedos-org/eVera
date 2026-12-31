@@ -80,12 +80,17 @@ export class EveraApiClient {
   }
 
   async getModels(): Promise<any[]> {
-    const resp = await fetch(`${this.serverUrl}/api/models`, {
+    const resp = await fetch(`${this.serverUrl}/models`, {
       headers: this.headers(),
     });
     if (!resp.ok) throw new Error(`eVera: ${resp.status}`);
-    const data = await resp.json() as any;
-    return data.models || data || [];
+    // The server groups models by provider: { ollama: [{ model_name, ... }], ... }
+    const byProvider = await resp.json() as Record<string, any[]>;
+    return Object.values(byProvider).flat().map((m) => ({
+      id: m.model_name,
+      description: m.description,
+      offline: m.provider === "ollama",
+    }));
   }
 
   async getAgents(): Promise<any[]> {
