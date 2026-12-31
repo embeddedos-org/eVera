@@ -486,6 +486,8 @@
                     VeraWaveform.connectMic(stream);
                 }
             },
+            // Listen in the language the page opens in, not only after the selector changes.
+            language: VeraListener.LANGUAGES[window.VERA_LANG],
         });
 
         if (!supported) {
