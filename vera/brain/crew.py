@@ -297,6 +297,15 @@ class Crew:
         if len(completed) == 1:
             return completed[0].result
 
+        if self.strategy == "parallel":
+            # Independent tasks: nothing has merged their results, so return each
+            # one that no other task has already used as its input.
+            used = {dep for t in completed for dep in t.depends_on}
+            final = [t for t in completed if t.id not in used] or completed
+            if len(final) == 1:
+                return final[0].result
+            return "\n\n".join(f"[{t.agent_name}] {t.instruction}\n{t.result}" for t in final)
+
         # Use the last task's result (usually the synthesis/supervisor)
         return completed[-1].result
 
