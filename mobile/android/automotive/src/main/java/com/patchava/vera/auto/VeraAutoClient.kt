@@ -41,8 +41,7 @@ class VeraAutoClient {
                     val json = JSONObject(text)
                     val type = json.optString("type", "")
                     if (type == "response" || type == "agent_response") {
-                        val content = json.optString("data",
-                            json.optString("message", ""))
+                        val content = json.optString("response", "")
                         if (content.isNotEmpty()) {
                             onResponseCallback?.invoke(content)
                         }

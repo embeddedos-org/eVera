@@ -81,7 +81,7 @@ class VeraCarPlayClient: NSObject, URLSessionWebSocketDelegate {
             return
         }
 
-        let content = (json["data"] as? String) ?? (json["message"] as? String) ?? ""
+        let content = (json["response"] as? String) ?? ""
         if !content.isEmpty {
             onResponse?(content)
         }
