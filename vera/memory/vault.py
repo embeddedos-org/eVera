@@ -48,6 +48,7 @@ class MemoryVault:
         self.episodic = EpisodicMemory(
             model_name=settings.memory.embedding_model,
             index_path=settings.memory.faiss_index_path,
+            ollama_url=settings.llm.ollama_url,
         )
         self.semantic = SemanticMemory(
             store_path=settings.memory.semantic_store_path,
