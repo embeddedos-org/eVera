@@ -65,7 +65,7 @@ jobs:
         continue-on-error: true
 
       - name: Type check (mypy)
-        run: mypy . --ignore-missing-imports --no-strict-optional
+        run: mypy . --ignore-missing-imports --no-strict-optional --explicit-package-bases
         continue-on-error: true
 
       - name: Run unit tests
