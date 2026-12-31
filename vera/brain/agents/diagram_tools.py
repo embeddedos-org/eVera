@@ -25,7 +25,7 @@ def _safe_walk(project_path: str, max_files: int = 200) -> list[str]:
     try:
         from vera.brain.agents.codebase_indexer import _load_gitignore, _should_ignore
 
-        gitignore = _load_gitignore(project_path)
+        gitignore = _load_gitignore(Path(project_path))
     except ImportError:
         gitignore = []
 
@@ -54,7 +54,7 @@ def _safe_walk(project_path: str, max_files: int = 200) -> list[str]:
         rel_root = os.path.relpath(root, project_path)
 
         try:
-            if gitignore and _should_ignore(rel_root, gitignore):
+            if gitignore and _should_ignore(Path(rel_root), gitignore):
                 dirs.clear()
                 continue
         except Exception:
