@@ -105,19 +105,10 @@
 
     // --- Actions ---
     async function performAction(action, text) {
-        const { serverUrl } = await new Promise((resolve) => {
-            chrome.runtime.sendMessage({ type: "get-status" }, resolve);
-        });
-
-        const url = (serverUrl || "http://localhost:8000") + `/extension/${action}`;
-
         try {
-            const response = await fetch(url, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ text }),
-            });
-            const result = await response.json();
+            // A request made here would carry the page's origin, which the
+            // server's CORS policy rejects. The background worker's is allowed.
+            const result = await chrome.runtime.sendMessage({ type: "text-action", action, text });
 
             const sel = window.getSelection();
             if (sel.rangeCount > 0) {
