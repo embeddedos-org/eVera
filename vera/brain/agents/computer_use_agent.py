@@ -367,7 +367,7 @@ class ProcessManagerTool(Tool):
             parameters={
                 "action": {"type": "str", "description": "list|kill|top"},
                 "pid": {"type": "int", "description": "Process ID to kill"},
-                "name": {"type": "str", "description": "Process name filter"},
+                "name": {"type": "str", "description": "Process name: part of it for list, the exact name for kill"},
             },
         )
 
@@ -404,10 +404,15 @@ class ProcessManagerTool(Tool):
                     psutil.Process(int(pid)).terminate()
                     killed.append(pid)
                 elif name:
+                    targets = (name.lower(), f"{name.lower()}.exe")
                     for p in psutil.process_iter(["pid", "name"]):
-                        if name.lower() in (p.info["name"] or "").lower():
+                        if (p.info["name"] or "").lower() in targets:
                             p.terminate()
                             killed.append(p.info["pid"])
+                    if not killed:
+                        return {"status": "error", "message": f"No process named '{name}'. Use list to find the exact name."}
+                else:
+                    return {"status": "error", "message": "Provide a pid or a name"}
                 return {"status": "success", "killed": killed}
             elif action == "top":
                 cpu = psutil.cpu_percent(interval=0.5)
