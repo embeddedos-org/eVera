@@ -55,6 +55,8 @@ class MouseControlTool(Tool):
                 "x": {"type": "int", "description": "X coord"},
                 "y": {"type": "int", "description": "Y coord"},
                 "scroll_amount": {"type": "int", "description": "Scroll amount"},
+                "drag_to_x": {"type": "int", "description": "X coord to drag to (for drag)"},
+                "drag_to_y": {"type": "int", "description": "Y coord to drag to (for drag)"},
             },
         )
 
@@ -75,8 +77,11 @@ class MouseControlTool(Tool):
             elif a == "scroll":
                 pyautogui.scroll(kw.get("scroll_amount", 3), x, y)
             elif a == "drag":
+                to_x, to_y = kw.get("drag_to_x"), kw.get("drag_to_y")
+                if to_x is None or to_y is None:
+                    return {"status": "error", "message": "drag needs drag_to_x and drag_to_y"}
                 pyautogui.moveTo(x, y)
-                pyautogui.drag(kw.get("drag_to_x", 0) - x, kw.get("drag_to_y", 0) - y, duration=0.5)
+                pyautogui.drag(to_x - x, to_y - y, duration=0.5)
             return {"status": "success", "action": a, "pos": f"{x},{y}"}
         except ImportError:
             return {"status": "error", "message": "pip install pyautogui"}
