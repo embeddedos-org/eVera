@@ -84,10 +84,10 @@ dev = [
 vera = "main:main"
 
 [project.urls]
-Homepage = "https://github.com/srpatcha/eVera"
-Repository = "https://github.com/srpatcha/eVera"
-Documentation = "https://github.com/srpatcha/eVera#readme"
-Changelog = "https://github.com/srpatcha/eVera/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/embeddedos-org/eVera"
+Repository = "https://github.com/embeddedos-org/eVera"
+Documentation = "https://github.com/embeddedos-org/eVera#readme"
+Changelog = "https://github.com/embeddedos-org/eVera/blob/master/CHANGELOG.md"
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
