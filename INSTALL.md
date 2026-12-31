@@ -9,7 +9,7 @@ eVera is fully self-contained. Every dependency — Python, Ollama, Playwright, 
 ### Linux / macOS — One Command
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/embeddedos-org/eVera/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/embeddedos-org/eVera/master/install.sh | bash
 ```
 
 This clones the repository, installs Python 3.12, creates a virtual environment, installs all Python packages, installs Ollama, pulls a default offline model, installs Playwright Chromium, and installs the Electron desktop dependencies.
