@@ -24,13 +24,13 @@ Your personal AI agent inside VS Code. Powered by eVera — works **fully offlin
    bash setup.sh
    python3 main.py --server
    ```
-2. The extension connects to `http://localhost:8765` by default.
+2. The extension connects to `http://localhost:8000` by default.
 
 ## Configuration
 
 | Setting | Default | Description |
 |---|---|---|
-| `evera.serverUrl` | `http://localhost:8765` | eVera server URL |
+| `evera.serverUrl` | `http://localhost:8000` | eVera server URL |
 | `evera.apiKey` | `` | API key (leave empty for local) |
 | `evera.model` | `auto` | Model (auto = virtual router picks best) |
 | `evera.mode` | `local` | Operating mode: local / lan / www |

@@ -151,7 +151,7 @@
       "properties": {
         "evera.serverUrl": {
           "type": "string",
-          "default": "http://localhost:8765",
+          "default": "http://localhost:8000",
           "description": "URL of your eVera server (local, LAN, or cloud)"
         },
         "evera.apiKey": {

@@ -24,7 +24,7 @@ export function activate(context: vscode.ExtensionContext) {
   // ── API client (shared across all providers) ──────────────────────────────
   const config = vscode.workspace.getConfiguration("evera");
   apiClient = new EveraApiClient(
-    config.get<string>("serverUrl", "http://localhost:8765"),
+    config.get<string>("serverUrl", "http://localhost:8000"),
     config.get<string>("apiKey", "")
   );
 
@@ -279,7 +279,7 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand("evera.openDashboard", () => {
       const serverUrl = vscode.workspace
         .getConfiguration("evera")
-        .get<string>("serverUrl", "http://localhost:8765");
+        .get<string>("serverUrl", "http://localhost:8000");
       vscode.env.openExternal(vscode.Uri.parse(serverUrl));
     })
   );
@@ -290,7 +290,7 @@ export function activate(context: vscode.ExtensionContext) {
       if (e.affectsConfiguration("evera")) {
         const cfg = vscode.workspace.getConfiguration("evera");
         apiClient.updateConfig(
-          cfg.get<string>("serverUrl", "http://localhost:8765"),
+          cfg.get<string>("serverUrl", "http://localhost:8000"),
           cfg.get<string>("apiKey", "")
         );
         updateStatusBar(
