@@ -545,7 +545,9 @@ class SmartTradeTool(Tool):
         # Safety check
         needs_confirmation = estimated_value > AUTO_TRADE_LIMIT
 
-        # Try brokers in order: Alpaca → IBKR → Paper
+        # Use the first available broker: Alpaca → IBKR → Paper. A broker that is
+        # available but fails returns its error: the order may already have been
+        # accepted, so placing it again elsewhere could duplicate it.
         if ALPACA_API_KEY:
             result = await self._alpaca.execute(**kwargs)
             if result.get("status") == "success":
@@ -555,17 +557,15 @@ class SmartTradeTool(Tool):
                     result["safety_note"] = (
                         f"⚠️ Trade value ${estimated_value:,.2f} exceeds auto-trade limit of ${AUTO_TRADE_LIMIT:,.2f}"
                     )
-                return result
+            return result
 
         # IBKR fallback
         try:
             from ib_insync import IB  # noqa: F401 -- availability check before the IBKR fallback
-
-            result = await self._ibkr.execute(**kwargs)
-            if result.get("status") == "success":
-                return result
-        except (ImportError, Exception):
+        except Exception:
             pass
+        else:
+            return await self._ibkr.execute(**kwargs)
 
         # Paper trade fallback
         result = await self._paper.execute(**kwargs)
