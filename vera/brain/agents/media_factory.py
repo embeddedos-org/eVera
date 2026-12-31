@@ -522,20 +522,25 @@ class AddSubtitlesTool(Tool):
                         color=color,
                         bg_color="rgba(0,0,0,128)",
                         method="caption",
-                        size=(video.w * 0.9, None),
+                        size=(int(video.w * 0.9), None),
                     )
                     .with_start(seg["start"])
                     .with_duration(seg["end"] - seg["start"])
                     .with_position(("center", 0.85), relative=True)
                 )
                 subtitle_clips.append(txt_clip)
-            except Exception:
+            except Exception as e:
+                logger.warning("Could not render subtitle at %.1fs: %s", seg["start"], e)
                 continue
 
-        if subtitle_clips:
-            final = CompositeVideoClip([video, *subtitle_clips])
-        else:
-            final = video
+        if not subtitle_clips:
+            video.close()
+            return {
+                "status": "error",
+                "message": "Subtitles could not be rendered into the video",
+                "srt_path": str(srt_path),
+            }
+        final = CompositeVideoClip([video, *subtitle_clips])
 
         out_path = str(p.parent / f"{p.stem}_subtitled{p.suffix}")
         final.write_videofile(out_path, fps=24, codec="libx264", audio_codec="aac", logger=None)
