@@ -40,7 +40,7 @@ class WorkflowStep:
         self.agent = config.get("agent", "")
         self.action = config.get("action", "")
         self.params = config.get("params", {})
-        self.depends_on = config.get("depends_on", [])
+        self.depends_on = [str(dep) for dep in config.get("depends_on") or []]
         self.condition_if = config.get("if", "")
         self.condition_then = config.get("then", "")
         self.condition_else = config.get("else", "")
