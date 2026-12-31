@@ -173,10 +173,15 @@ class CreateReminderTool(Tool):
             elif unit == "s":
                 return datetime.now() + timedelta(seconds=amount)
 
-        # "at HH:MM"
-        match = re.match(r"at\s+(\d{1,2}):(\d{2})", lower)
+        # "at HH:MM", "at 2:30pm", "at 5pm"
+        match = re.match(r"at\s+(1[0-2]|0?[1-9])(?::(\d{2}))?\s*([ap])\.?m\b", lower)
+        twelve_hour = match is not None
+        if not match:
+            match = re.match(r"at\s+(\d{1,2}):(\d{2})", lower)
         if match:
-            h, m = int(match.group(1)), int(match.group(2))
+            h, m = int(match.group(1)), int(match.group(2) or 0)
+            if twelve_hour:
+                h = h % 12 + (12 if match.group(3) == "p" else 0)
             target = datetime.now().replace(hour=h, minute=m, second=0)
             if target < datetime.now():
                 target += timedelta(days=1)
