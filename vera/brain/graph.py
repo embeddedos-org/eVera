@@ -99,7 +99,7 @@ def build_graph(
 
         # Spell correction for voice input mistakes
         corrected = correct_spelling(transcript)
-        if corrected != transcript.lower():
+        if corrected != transcript:
             logger.info("Spell corrected: '%s' → '%s'", transcript, corrected)
             state["transcript"] = corrected
             transcript = corrected
