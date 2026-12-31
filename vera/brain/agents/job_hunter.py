@@ -604,7 +604,7 @@ class CheckApplicationStatusTool(Tool):
             parameters={
                 "status_filter": {
                     "type": "str",
-                    "description": "Filter by status: applied, skipped, failed, all (default: all)",
+                    "description": "Filter by status: applied, pending_review, skipped, failed, all (default: all)",
                 },
                 "limit": {"type": "int", "description": "Max entries to show (default 20)"},
             },
@@ -625,6 +625,7 @@ class CheckApplicationStatusTool(Tool):
             "applied": sum(1 for a in _load_applications() if a.get("status") == "applied"),
             "skipped": sum(1 for a in _load_applications() if a.get("status") == "skipped"),
             "failed": sum(1 for a in _load_applications() if a.get("status") == "failed"),
+            "pending_review": sum(1 for a in _load_applications() if a.get("status") == "pending_review"),
         }
 
         return {
@@ -756,7 +757,7 @@ class RunJobScanTool(Tool):
         existing_urls = {a.get("url") for a in _load_applications()}
         new_jobs = [j for j in jobs if j.get("url") not in existing_urls]
 
-        applied, skipped, failed = 0, 0, 0
+        applied, skipped, failed, pending_review = 0, 0, 0, 0
         evaluate = EvaluateJobFitTool()
         cover_gen = GenerateCoverLetterTool()
 
@@ -801,6 +802,26 @@ class RunJobScanTool(Tool):
                 skipped += 1
                 continue
 
+            if not settings.job_hunter.auto_apply:
+                # Review-first mode: record the match for the user, submit nothing
+                apps = _load_applications()
+                apps.append(
+                    {
+                        "id": str(uuid.uuid4()),
+                        "title": title,
+                        "company": job.get("company", ""),
+                        "url": url,
+                        "source": "scan",
+                        "status": "pending_review",
+                        "applied_at": "",
+                        "match_score": score,
+                        "error": None,
+                    }
+                )
+                _save_applications(apps)
+                pending_review += 1
+                continue
+
             # Step 4: Generate cover letter
             cover_letter = ""
             if settings.job_hunter.cover_letter_enabled:
@@ -834,10 +855,12 @@ class RunJobScanTool(Tool):
 
         return {
             "status": "success",
-            "message": f"Scan complete! Applied to {applied} jobs, skipped {skipped}, failed {failed}",
+            "message": f"Scan complete! Applied to {applied} jobs, skipped {skipped}, failed {failed}"
+            + (f", {pending_review} waiting for your review" if pending_review else ""),
             "applied": applied,
             "skipped": skipped,
             "failed": failed,
+            "pending_review": pending_review,
             "total_found": len(jobs),
             "new_jobs": len(new_jobs),
         }
