@@ -28,6 +28,16 @@ async def test_one_word_topic_with_spaces_around_it():
     assert await hashtags(topic="  coffee  ") == ["#coffee", *FIXED]
 
 
+@pytest.mark.parametrize("topic", ["coffee\t", "coffee\n", "\r\ncoffee", "coffee\u00a0"])
+async def test_one_word_topic_with_other_whitespace(topic):
+    """A tab, a line break or a no-break space is not part of the hashtag."""
+    assert await hashtags(topic=topic) == ["#coffee", *FIXED]
+
+
+async def test_words_separated_by_other_whitespace():
+    assert await hashtags(topic="machine\tlearning") == ["#machinelearning", "#machine", "#learning", *FIXED]
+
+
 async def test_count_is_not_used_up_by_a_repeat():
     """Three hashtags were asked for: three different ones come back."""
     assert await hashtags(topic="coffee", count=3) == ["#coffee", "#trending", "#viral"]
@@ -52,7 +62,18 @@ async def test_no_topic_gives_no_bare_hash(kw):
 
 @pytest.mark.parametrize(
     "topic",
-    ["coffee", "trending", "Coffee Coffee", "go viral", "a a a a", "", "machine learning", "one two three four five"],
+    [
+        "coffee",
+        "trending",
+        "Coffee Coffee",
+        "go viral",
+        "a a a a",
+        "",
+        "\t\n",
+        "coffee\tcoffee\n",
+        "machine learning",
+        "one two three four five",
+    ],
 )
 async def test_no_hashtag_twice_and_none_empty(topic):
     tags = await hashtags(topic=topic)
