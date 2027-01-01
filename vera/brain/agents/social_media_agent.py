@@ -58,11 +58,18 @@ class HashtagGeneratorTool(Tool):
     async def execute(self, **kw: Any) -> dict[str, Any]:
         topic = kw.get("topic", "").lower()
         words = topic.split()
-        tags = (
+        candidates = (
             [f"#{topic.replace(' ', '')}"]
             + [f"#{w}" for w in words[:3]]
             + ["#trending", "#viral", "#instagood", "#explore"]
         )
+        # A one-word topic is its own first word, and a topic can be one of
+        # the fixed tags: keep the first of each tag. An empty topic leaves a
+        # bare "#", which is not a hashtag.
+        tags: list[str] = []
+        for tag in candidates:
+            if tag != "#" and tag not in tags:
+                tags.append(tag)
         return {"status": "success", "hashtags": tags[: kw.get("count", 10)]}
 
 
