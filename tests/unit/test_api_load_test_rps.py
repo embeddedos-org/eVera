@@ -26,9 +26,15 @@ class FakeClock:
 
     def __init__(self) -> None:
         self.now = 1000.0
+        self.wall = 1_800_000_000.0
+
+    def perf_counter(self) -> float:
+        return self.now
 
     def time(self) -> float:
-        return self.now
+        """The system clock, being set back an hour between any two readings."""
+        self.wall -= 3600
+        return self.wall
 
 
 class FakeServer:
@@ -184,6 +190,16 @@ async def test_all_requests_failing_is_still_an_error(monkeypatch, clock):
     result = await APILoadTestTool().execute(url=URL, requests=4, concurrency=2)
 
     assert result == {"status": "error", "message": "All requests failed"}
+
+
+async def test_system_clock_change_does_not_matter(monkeypatch, clock):
+    """The system clock goes back during the run; the figures stay right."""
+    serve(monkeypatch, clock, [0.25])
+
+    result = await APILoadTestTool().execute(url=URL, requests=8, concurrency=4)
+
+    assert result["avg_ms"] == 250.0
+    assert result["rps"] == 16.0
 
 
 async def test_method_and_url_reach_the_client(monkeypatch, clock):
