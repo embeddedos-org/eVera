@@ -133,8 +133,14 @@ class APILoadTestTool(Tool):
                 except Exception:
                     errors += 1
 
+            # Requests of one batch run at the same time, so the rate is the
+            # number of answers over the time the whole run took. Dividing by
+            # the sum of the single request times gave 1 / average latency,
+            # whatever the concurrency.
+            started = time.time()
             for batch in range(0, n, conc):
                 await asyncio.gather(*[req() for _ in range(min(conc, n - batch))])
+            elapsed = time.time() - started
             if times:
                 return {
                     "status": "success",
@@ -144,7 +150,7 @@ class APILoadTestTool(Tool):
                     "avg_ms": round(sum(times) / len(times) * 1000, 2),
                     "min_ms": round(min(times) * 1000, 2),
                     "max_ms": round(max(times) * 1000, 2),
-                    "rps": round(len(times) / sum(times), 2) if sum(times) > 0 else 0,
+                    "rps": round(len(times) / elapsed, 2) if elapsed > 0 else 0,
                 }
             return {"status": "error", "message": "All requests failed"}
         except Exception as e:
