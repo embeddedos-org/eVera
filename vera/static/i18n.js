@@ -85,11 +85,26 @@
         return strings[key] !== undefined ? strings[key] : (fallback || key);
     }
 
+    /**
+     * The language to open the page in: `lang` when the language selector
+     * offers it, otherwise English. A browser language the page has no
+     * option for (sv, el, he, ...) would leave the selector blank and mark
+     * the English text as that language.
+     */
+    function offeredLanguage(lang) {
+        const sel = document.getElementById("langSelector");
+        if (!sel) return lang;
+        for (let i = 0; i < sel.options.length; i++) {
+            if (sel.options[i].value === lang) return lang;
+        }
+        return "en";
+    }
+
     // --- Initialization ---
     async function init() {
-        const lang = window.VERA_LANG ||
+        const lang = offeredLanguage(window.VERA_LANG ||
                      localStorage.getItem("vera_lang") ||
-                     (navigator.language || "en").split("-")[0];
+                     (navigator.language || "en").split("-")[0]);
         await setLanguage(lang);
 
         // Wire up the language selector
