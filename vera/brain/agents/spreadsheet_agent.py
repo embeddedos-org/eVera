@@ -46,7 +46,7 @@ class ReadSpreadsheetTool(Tool):
             name="read_spreadsheet",
             description="Read Excel/CSV spreadsheet",
             parameters={
-                "file_path": {"type": "str", "description": "File path"},
+                "file_path": {"type": "str", "description": "Path; .csv in any case is read as CSV, the rest as Excel"},
                 "sheet_name": {"type": "str", "description": "Sheet (optional)"},
                 "range": {"type": "str", "description": "Cell range A1:D10 (optional)"},
             },

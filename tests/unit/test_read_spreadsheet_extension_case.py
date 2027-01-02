@@ -57,14 +57,17 @@ class _Workbook:
 
     def __init__(self):
         self.read: list[tuple[str, object]] = []
+        self.opened: list[str] = []
 
     def read_excel(self, path, sheet_name=0):
         self.read.append((path, sheet_name))
         return pd.DataFrame([{"name": "pen", "qty": 3}])
 
     def excel_file(self, path):
+        self.opened.append(path)
+
         class _File:
-            sheet_names = ["Stock", "Orders"]
+            sheet_names = [f"Stock in {path}", "Orders"]
 
         return _File()
 
@@ -82,7 +85,8 @@ async def test_excel_with_an_upper_case_extension_lists_its_sheets(workbook, nam
     result = await ReadSpreadsheetTool().execute(file_path=name)
     assert result["status"] == "success"
     assert workbook.read == [(name, 0)]
-    assert result["sheets"] == ["Stock", "Orders"]
+    assert workbook.opened == [name]
+    assert result["sheets"] == [f"Stock in {name}", "Orders"]
 
 
 @pytest.mark.parametrize("name", ["book.xlsx", "old.xls"])
@@ -90,10 +94,12 @@ async def test_excel_with_a_lower_case_extension_lists_its_sheets_as_before(work
     result = await ReadSpreadsheetTool().execute(file_path=name, sheet_name="Orders")
     assert result["status"] == "success"
     assert workbook.read == [(name, "Orders")]
-    assert result["sheets"] == ["Stock", "Orders"]
+    assert workbook.opened == [name]
+    assert result["sheets"] == [f"Stock in {name}", "Orders"]
 
 
 async def test_a_csv_name_is_not_sent_to_the_excel_reader(workbook, tmp_path):
     result = await ReadSpreadsheetTool().execute(file_path=_csv(tmp_path, "STOCK.CSV"))
     assert result == CSV_RESULT
     assert workbook.read == []
+    assert workbook.opened == []
