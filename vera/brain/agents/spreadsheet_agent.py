@@ -46,7 +46,7 @@ class ReadSpreadsheetTool(Tool):
             name="read_spreadsheet",
             description="Read Excel/CSV spreadsheet",
             parameters={
-                "file_path": {"type": "str", "description": "File path"},
+                "file_path": {"type": "str", "description": "Path; .csv in any case is read as CSV, the rest as Excel"},
                 "sheet_name": {"type": "str", "description": "Sheet (optional)"},
                 "range": {"type": "str", "description": "Cell range A1:D10 (optional)"},
             },
@@ -57,13 +57,15 @@ class ReadSpreadsheetTool(Tool):
             import pandas as pd
 
             fp = kw["file_path"]
-            df = pd.read_csv(fp) if fp.endswith(".csv") else pd.read_excel(fp, sheet_name=kw.get("sheet_name", 0))
+            # Extensions are matched without case, as in convert_spreadsheet: "DATA.CSV" is a CSV file.
+            name = fp.lower()
+            df = pd.read_csv(fp) if name.endswith(".csv") else pd.read_excel(fp, sheet_name=kw.get("sheet_name", 0))
             return {
                 "status": "success",
                 "rows": len(df),
                 "columns": list(df.columns),
                 "data": df.head(20).to_dict(orient="records"),
-                "sheets": pd.ExcelFile(fp).sheet_names if fp.endswith((".xlsx", ".xls")) else ["Sheet1"],
+                "sheets": pd.ExcelFile(fp).sheet_names if name.endswith((".xlsx", ".xls")) else ["Sheet1"],
             }
         except Exception as e:
             return {"status": "error", "message": str(e)}
